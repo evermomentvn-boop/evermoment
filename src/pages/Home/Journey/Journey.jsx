@@ -385,7 +385,23 @@ if (saveError) {
                                     }}
                                 >
                                     {file.type?.startsWith("video") ? (
-                                        <video src={file.thumbnail || file.url} muted />
+                                        <>
+                                            {file.thumbnail ? (
+                                                <img src={file.thumbnail} alt="" />
+                                            ) : (
+                                                <video
+                                                    src={file.url}
+                                                    muted
+                                                    playsInline
+                                                    preload="auto"
+                                                    onLoadedMetadata={(e) => {
+                                                        const video = e.currentTarget;
+                                                        if (video.duration > 0.2) video.currentTime = 0.1;
+                                                    }}
+                                                />
+                                            )}
+                                            <span className="journey-video-play">▶</span>
+                                        </>
                                     ) : (
                                         <img
                                             src={file.thumbnail || file.url}
