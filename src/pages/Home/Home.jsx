@@ -19,6 +19,7 @@ export default function Home({
  onOpenJourney,
 onSelectJourney,
   onOpenFile,
+  onOpenCamera,
   onPickImage,
 onPickVideo,
 onCreateJourney,
@@ -1184,7 +1185,7 @@ title="Bấm để vào không gian Nhà"
     <small>Hành trình</small>
   </button>
 
-  <button className="nav-add" type="button" aria-label="Thêm khoảnh khắc">
+  <button className="nav-add" type="button" onClick={onOpenCamera} aria-label="Mở camera">
     +
   </button>
 
