@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import MobileGalleryToolbar from "./MobileGalleryToolbar";
 import ViewerSlide from "./features/viewer/ViewerSlide";
 import {
@@ -87,7 +88,7 @@ function GalleryViewer({ media, selectedIndex, setSelectedIndex, onClose, onDele
   }, []);
 
   function baseTrackX() {
-    return -window.innerWidth;
+    return -(stageRef.current?.clientWidth || document.documentElement.clientWidth);
   }
 
   function resetImperativeMotion() {
@@ -151,8 +152,15 @@ function GalleryViewer({ media, selectedIndex, setSelectedIndex, onClose, onDele
         trackRef.current.style.transform = `translate3d(${baseTrackX()}px,0,0)`;
       }
     };
+    const observer = new ResizeObserver(onResize);
+    if (stageRef.current) observer.observe(stageRef.current);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -455,7 +463,7 @@ function GalleryViewer({ media, selectedIndex, setSelectedIndex, onClose, onDele
     if (gesture.mode === "horizontal" && scale === 1) {
       const next = latestDragX < -SWIPE_DISTANCE || vx < -SWIPE_VELOCITY;
       const previous = latestDragX > SWIPE_DISTANCE || vx > SWIPE_VELOCITY;
-      const width = window.innerWidth;
+      const width = -baseTrackX();
 
       if (next && selectedIndex < media.length - 1) {
         // Duration follows remaining distance, so a fast flick feels light instead of delayed.
@@ -624,7 +632,7 @@ function GalleryViewer({ media, selectedIndex, setSelectedIndex, onClose, onDele
   const imageTransform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
   const imageTransition = scale === 1 ? "transform 260ms cubic-bezier(0.2,0.9,0.2,1)" : "none";
 
-  return (
+  return createPortal(
     <div ref={viewerRef} className="ev-viewer" style={{ backgroundColor: "rgba(0,0,0,0.96)" }}>
       <div
         ref={stageRef}
@@ -642,7 +650,7 @@ function GalleryViewer({ media, selectedIndex, setSelectedIndex, onClose, onDele
           <div
             ref={trackRef}
             className="ev-viewer-track"
-            style={{ transform: `translate3d(${-window.innerWidth}px,0,0)` }}
+            style={{ transform: "translate3d(-33.333333%,0,0)", width: "300%" }}
           >
             {visibleSlides.map(({ offset, index, item }) => (
               <ViewerSlide
@@ -697,7 +705,8 @@ function GalleryViewer({ media, selectedIndex, setSelectedIndex, onClose, onDele
           </div>
         </>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }
 
