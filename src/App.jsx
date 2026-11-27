@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import GalleryViewer from "./GalleryViewer";
 import { uploadFile } from "./services/uploadService";
 import Home from "./pages/Home/Home";
+import QuickCamera from "./pages/Home/QuickCamera";
 import Journey from "./pages/Home/Journey/Journey";
 import Onboarding from "./pages/Home/Onboarding/Onboarding";
 function App() {
@@ -209,6 +210,7 @@ const [isUploading, setIsUploading] = useState(false);
 const [journeyViewerIndex, setJourneyViewerIndex] = useState(null);
   const [mediaFilter, setMediaFilter] = useState("all");
   const fileInputRef = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const openImagePicker = () => {
   if (!fileInputRef.current) return;
 
@@ -621,6 +623,7 @@ async function uploadFiles(event) {
   }
 
   setIsUploading(true);
+  let successful = 0;
 
   try {
     for (const file of selectedFiles) {
@@ -649,6 +652,7 @@ async function uploadFiles(event) {
           ...current,
           uploadedFile,
         ]);
+        successful += 1;
       } catch (error) {
         console.error("Upload failed:", error);
 
@@ -663,7 +667,7 @@ async function uploadFiles(event) {
     setUploadStatus({
       stage: "finished",
       progress: 100,
-      message: "Đã lưu thành công.",
+      message: successful === selectedFiles.length ? "Đã lưu thành công." : "Một số tệp chưa được lưu.",
     });
 
     setTimeout(() => {
@@ -674,6 +678,7 @@ async function uploadFiles(event) {
     setIsUploading(false);
     event.target.value = "";
   }
+  return successful === selectedFiles.length;
 }
 
 async function deleteFile(fileToDelete) {
@@ -994,6 +999,7 @@ customerCode={customerCode}
   onCreateJourney={createJourney}
   onDeleteJourney={deleteJourney}
   onUpdateJourney={updateJourney}
+  onOpenCamera={() => { if (!isUploading && folderName) setCameraOpen(true); else alert("Kho chưa sẵn sàng hoặc đang tải tệp."); }}
   onPickImage={openImagePicker}
   onPickVideo={openVideoPicker}
   onOpenFile={(file) => {
@@ -1008,6 +1014,7 @@ customerCode={customerCode}
 }}
 />
 )}
+{screen === "dashboard" && cameraOpen && <QuickCamera onClose={() => setCameraOpen(false)} onSave={file => uploadFiles({target:{files:[file],value:""}})} />}
 {screen === "journey" && (
   <Journey
   selectedJourney={selectedJourney}
