@@ -520,17 +520,17 @@ code {
 
 .ev-viewer-track {
   display: flex;
-  width: 300vw;
+  width: 300%;
   height: 100%;
   will-change: transform;
   backface-visibility: hidden;
 }
 
 .ev-viewer-slide {
-  width: 100vw;
-  min-width: 100vw;
+  width: 33.333333%;
+  min-width: 0;
   height: 100%;
-  flex: 0 0 100vw;
+  flex: 0 0 33.333333%;
   display: flex;
   align-items: center;
   justify-content: center;
