@@ -903,64 +903,16 @@ async function loadFiles(folder) {
 
       {screen === "login" && (
         <div style={cardStyle}>
-          <button
-  type="button"
-  onClick={loginWithGoogle}
-  style={buttonStyle}
->
-  G&nbsp;&nbsp; Tiếp tục với Google
-</button>
-
-<div style={{ margin: "18px 0", color: "#888" }}>
-  hoặc
-</div>
-          <h2>Kho ký ức riêng tư</h2>
-
-          <p style={{ color: "#666" }}>
-            Nhập mật khẩu để mở kho ký ức.
+          <h1 style={{ marginBottom: "8px" }}>EverMoment</h1>
+          <p style={{ color: "#666", marginBottom: "24px" }}>
+            Lưu giữ những khoảnh khắc quý giá nhất.
           </p>
-<input
-  type="text"
-  placeholder="Nhập mã kho (VD: EV0001)"
-  value={customerCode}
-  onChange={(event) => setCustomerCode(event.target.value)}
-  style={inputStyle}
-/>
-          <div style={{ position: "relative", width: "100%" }}>
-  <input
-    type={showPassword ? "text" : "password"}
-    placeholder="Nhập mật khẩu"
-    value={loginPassword}
-    onChange={(event) => setLoginPassword(event.target.value)}
-    style={{
-      ...inputStyle,
-      width: "100%",
-      paddingRight: "50px",
-      boxSizing: "border-box",
-    }}
-  />
-
-  <button
-    type="button"
-    onClick={() => setShowPassword(!showPassword)}
-    style={{
-      position: "absolute",
-      right: "12px",
-      top: "50%",
-      transform: "translateY(-50%)",
-      border: "none",
-      background: "transparent",
-      cursor: "pointer",
-      fontSize: "20px",
-      padding: "4px",
-    }}
-    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-  >
-    {showPassword ? "🙈" : "👁"}
-  </button>
-</div>
-          <button style={buttonStyle} onClick={login}>
-            MỞ KHO
+          <button
+            type="button"
+            onClick={loginWithGoogle}
+            style={buttonStyle}
+          >
+            G&nbsp;&nbsp; Tiếp tục với Google
           </button>
         </div>
       )}
