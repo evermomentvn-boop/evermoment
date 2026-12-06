@@ -21,6 +21,7 @@ onSelectJourney,
   onOpenFile,
   onOpenCamera,
   onPickImage,
+  onPickMedia,
 onPickVideo,
 onCreateJourney,
 onDeleteJourney,
@@ -772,15 +773,10 @@ title="Bấm để vào không gian Nhà"
   </div>
 </section>
 <section className="quick-save em-library-picker" aria-label="Thư viện ảnh">
-  <div className="em-library-caption">Thư viện ảnh</div>
   <div className="quick-actions">
-    <button type="button" onClick={onPickImage}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg>
-      Ảnh
-    </button>
-    <button type="button" onClick={onPickVideo}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4z"/></svg>
-      Video
+    <button type="button" onClick={onPickMedia}>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg>
+      Thư viện ảnh
     </button>
   </div>
 </section>
