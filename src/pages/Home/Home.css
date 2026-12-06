@@ -1285,3 +1285,42 @@ button.em-tab-card{cursor:pointer}
   object-position: center;
   border-radius: 50%;
 }
+
+/* Compact home media library */
+.quick-save.em-library-picker {
+  display: block;
+  padding: 10px 14px 6px;
+  border: 1px solid #e8e8eb;
+  border-radius: 16px;
+  background: #fff;
+}
+.em-library-picker .em-library-caption {
+  font-size: 12px;
+  font-weight: 400;
+  color: #667085;
+  text-align: center;
+}
+.em-library-picker .quick-actions {
+  display: flex;
+  gap: 0;
+  margin-top: 4px;
+}
+.em-library-picker .quick-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 0;
+  background: transparent;
+  color: #344054;
+  font-size: 14px;
+}
+.em-library-picker .quick-actions button + button {
+  border-left: 1px solid #e8e8eb;
+}
+.em-library-picker .quick-actions button:active {
+  background: #f5f6f8;
+}
