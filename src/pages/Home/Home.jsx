@@ -1001,18 +1001,7 @@ title="Bấm để vào không gian Nhà"
         </button>
       </div>
     ))}
-    <button
-  className="create-journey"
-  type="button"
-  onClick={() => setShowCreateJourney(true)}
->
-      <span className="create-journey-plus">＋</span>
-
-      <span>
-        <strong>Hành trình mới</strong>
-        <small>Bắt đầu một hành trình mới của bạn</small>
-      </span>
-    </button>
+    
 
   </div>
 </section>
@@ -1094,7 +1083,7 @@ title="Bấm để vào không gian Nhà"
 </section>
 
       </>}
-      {mainTab === "journeys" && <section className="em-tab-screen"><h1>🌿 Hành trình của tôi</h1><p>Những câu chuyện và khoảnh khắc bạn đang lưu giữ.</p><div className="em-tab-cards">{Object.values(journeys).map(journey => <button type="button" className="em-tab-card" key={journey.id} onClick={() => { onSelectJourney?.(journey.id); onOpenJourney?.(); }}><span className="em-tab-icon">{journey.image_url ? <img src={journey.image_url} alt="" /> : "🌿"}</span><span><strong>{journey.title || "Hành trình chưa đặt tên"}</strong><small>{(journeyMomentsById[journey.id] || []).length} khoảnh khắc · {journey.subtitle || "Hành trình của bạn"}</small></span><b>›</b></button>)}</div>{Object.keys(journeys).length === 0 && <p>Bạn chưa có hành trình nào.</p>}<button className="em-tab-primary" type="button" onClick={() => setShowCreateJourney(value => !value)}>＋ Tạo hành trình mới</button>    {showCreateJourney && (
+      {mainTab === "journeys" && <section className="em-tab-screen"><h1>🌿 Hành trình của tôi</h1><p>Những câu chuyện và khoảnh khắc bạn đang lưu giữ.</p><div className="em-tab-cards">{Object.values(journeys).map(journey => <button type="button" className="em-tab-card" key={journey.id} onClick={() => { onSelectJourney?.(journey.id); onOpenJourney?.(); }}><span className="em-tab-icon">{journey.image_url ? <img src={journey.image_url} alt="" /> : "🌿"}</span><span><strong>{journey.title || "Hành trình chưa đặt tên"}</strong><small>{(journeyMomentsById[journey.id] || []).length} khoảnh khắc · {journey.subtitle || "Hành trình của bạn"}</small></span><b>›</b></button>)}</div>{Object.keys(journeys).length === 0 && <p>Bạn chưa có hành trình nào.</p>}<button className="em-tab-primary" type="button" onClick={() => setShowCreateJourney(value => !value)}>＋ Hành trình mới</button>    {showCreateJourney && (
   <div className="create-journey-form">
     <h3>Tạo hành trình mới</h3>
 
