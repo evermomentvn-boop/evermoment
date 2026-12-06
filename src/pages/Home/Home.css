@@ -1266,3 +1266,22 @@ button.em-tab-card{cursor:pointer}
 .em-notification-empty{padding:15px;color:#778299;font-size:13px}
 .em-notification-more{display:block;margin:10px auto}
 @media(max-width:440px){.em-notification-top h1{font-size:22px}.em-notification-top>button{font-size:11px;padding:8px}.em-notification-section-title{font-size:15px}}
+
+/* Keep journey covers square even when grid intrinsic image sizes differ. */
+.journey-icon {
+  position: relative;
+  box-sizing: border-box;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+}
+.journey-icon > .journey-avatar-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 50%;
+}
