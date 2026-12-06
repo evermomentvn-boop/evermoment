@@ -1289,38 +1289,30 @@ button.em-tab-card{cursor:pointer}
 /* Compact home media library */
 .quick-save.em-library-picker {
   display: block;
-  padding: 10px 14px 6px;
-  border: 1px solid #e8e8eb;
+  padding: 8px 12px;
+  border: 1px solid #f5b8c5;
   border-radius: 16px;
-  background: #fff;
-}
-.em-library-picker .em-library-caption {
-  font-size: 12px;
-  font-weight: 400;
-  color: #667085;
-  text-align: center;
+  background: linear-gradient(135deg, #fff0f3, #fff9f6);
 }
 .em-library-picker .quick-actions {
   display: flex;
   gap: 0;
-  margin-top: 4px;
 }
 .em-library-picker .quick-actions button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
   flex-direction: row;
   justify-content: center;
-  gap: 8px;
-  border-radius: 0;
-  background: transparent;
-  color: #344054;
+  gap: 10px;
+  border: 1px solid #f5d1da;
+  border-radius: 12px;
+  background: rgba(255,255,255,.9);
+  color: #a83e59;
   font-size: 14px;
-}
-.em-library-picker .quick-actions button + button {
-  border-left: 1px solid #e8e8eb;
+  font-weight: 500;
 }
 .em-library-picker .quick-actions button:active {
-  background: #f5f6f8;
+  background: #ffe3ea;
 }
