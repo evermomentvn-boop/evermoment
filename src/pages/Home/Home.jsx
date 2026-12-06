@@ -421,21 +421,11 @@ if (openedHousehold) {
   return (
     <main className="home-page">
       <header className="home-header">
-        <div className="brand">EverMoment</div>
+        <div className="brand em-refined-brand"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 19a4 4 0 0 1-1-7.9A7 7 0 0 1 18.5 10 4.5 4.5 0 0 1 18 19H6Z"/><path d="M10 19v-2h4v2"/></svg><span>EverMoment</span></div>
 
         <div className="header-actions">
-  <div style={{ fontSize: "11px", textAlign: "right", maxWidth: "170px" }}>
-    <strong style={{ display: "block" }}>
-      {currentUser?.user_metadata?.full_name || "Tài khoản"}
-    </strong>
-
-    <span style={{ display: "block", wordBreak: "break-all" }}>
-      {currentUser?.email || ""}
-    </span>
-  </div>
-
   <button className="icon-button" aria-label="Thông báo" type="button" onClick={() => setMainTab("notifications")}>
-    🔔
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
   </button>
 
   <button
@@ -1070,7 +1060,7 @@ title="Bấm để vào không gian Nhà"
 </section>
 
       </>}
-      {mainTab === "journeys" && <section className="em-tab-screen"><h1>🌿 Hành trình của tôi</h1><p>Những câu chuyện và khoảnh khắc bạn đang lưu giữ.</p><div className="em-tab-cards">{Object.values(journeys).map(journey => <button type="button" className="em-tab-card" key={journey.id} onClick={() => { onSelectJourney?.(journey.id); onOpenJourney?.(); }}><span className="em-tab-icon">{journey.image_url ? <img src={journey.image_url} alt="" /> : "🌿"}</span><span><strong>{journey.title || "Hành trình chưa đặt tên"}</strong><small>{(journeyMomentsById[journey.id] || []).length} khoảnh khắc · {journey.subtitle || "Hành trình của bạn"}</small></span><b>›</b></button>)}</div>{Object.keys(journeys).length === 0 && <p>Bạn chưa có hành trình nào.</p>}<button className="em-tab-primary" type="button" onClick={() => setShowCreateJourney(value => !value)}>＋ Hành trình mới</button>    {showCreateJourney && (
+      {mainTab === "journeys" && <section className="em-tab-screen em-journeys-refined"><h1>Tất cả hành trình</h1><div className="em-tab-cards">{Object.values(journeys).map(journey => <button type="button" className="em-tab-card" key={journey.id} onClick={() => { onSelectJourney?.(journey.id); onOpenJourney?.(); }}><span className="em-tab-icon">{journey.image_url ? <img src={journey.image_url} alt="" /> : "🌿"}</span><span><strong>{journey.title || "Hành trình chưa đặt tên"}</strong><small>{(journeyMomentsById[journey.id] || []).length} khoảnh khắc · {journey.subtitle || "Hành trình của bạn"}</small></span><b>›</b></button>)}</div>{Object.keys(journeys).length === 0 && <p>Bạn chưa có hành trình nào.</p>}<button className="em-tab-primary" type="button" onClick={() => setShowCreateJourney(value => !value)}>＋ Hành trình mới</button>    {showCreateJourney && (
   <div className="create-journey-form">
     <h3>Tạo hành trình mới</h3>
 
