@@ -732,7 +732,7 @@ title="Bấm để vào không gian Nhà"
   )}
 </section>
   <div className="section-heading">
-    <h2>Khoảnh khắc gần đây</h2>
+    <h2>Gần đây</h2>
     <button
   className="see-all-button"
   type="button"
@@ -776,7 +776,7 @@ title="Bấm để vào không gian Nhà"
     <div className="quick-plus">+</div>
 
     <div>
-      <strong>Lưu một khoảnh khắc</strong>
+      <strong>Khoảnh khắc mới</strong>
       <p>Ảnh, video, ghi chú...</p>
     </div>
   </div>
@@ -795,7 +795,7 @@ title="Bấm để vào không gian Nhà"
 </section>
 <section className="journeys">
   <div className="section-heading">
-    <h2>Hành trình của chúng ta</h2>
+    <h2>Hành trình</h2>
     <button type="button">Xem tất cả ›</button>
   </div>
 
@@ -1009,7 +1009,7 @@ title="Bấm để vào không gian Nhà"
       <span className="create-journey-plus">＋</span>
 
       <span>
-        <strong>Tạo hành trình mới</strong>
+        <strong>Hành trình mới</strong>
         <small>Bắt đầu một hành trình mới của bạn</small>
       </span>
     </button>
@@ -1024,14 +1024,14 @@ title="Bấm để vào không gian Nhà"
 
   <div className="lookback-card">
     <div className="lookback-copy">
-      <span className="lookback-label">
-  {lookbackDate ? "Ngày này năm trước" : "Kỷ niệm đang chờ bạn"}
-</span>
+      {lookbackDate && (
+  <span className="lookback-label">Ngày này năm trước</span>
+)}
 
 <h3>
   {lookbackDate
     ? "Một ngày bình thường của nhà mình"
-    : "Chưa có kỷ niệm của ngày này"}
+    : "Chưa có kỷ niệm"}
 </h3>
 
 <p>
