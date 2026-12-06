@@ -953,6 +953,11 @@ customerCode={customerCode}
   onUpdateJourney={updateJourney}
   onOpenCamera={() => { if (!isUploading && folderName) setCameraOpen(true); else alert("Kho chưa sẵn sàng hoặc đang tải tệp."); }}
   onPickImage={openImagePicker}
+  onPickMedia={() => {
+    if (!fileInputRef.current || isUploading) return;
+    fileInputRef.current.accept = "image/*,video/*";
+    fileInputRef.current.click();
+  }}
   onPickVideo={openVideoPicker}
   onOpenFile={(file) => {
   const index = mediaFiles.findIndex(
