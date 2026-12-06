@@ -1316,3 +1316,14 @@ button.em-tab-card{cursor:pointer}
 .em-library-picker .quick-actions button:active {
   background: #ffe3ea;
 }
+
+/* Approved compact EverMoment header and journey screen */
+.home-header { gap: 12px; padding: 16px 20px; border-bottom: 1px solid #f5dfe5; }
+.home-header .em-refined-brand { display: flex; align-items: center; gap: 8px; font-size: clamp(21px, 5.5vw, 28px); letter-spacing: -1px; white-space: nowrap; }
+.em-refined-brand svg { flex-shrink: 0; color: #ff386d; }
+.home-header .header-actions { gap: 8px; flex-shrink: 0; }
+.home-header .icon-button { color: #14213d; width: 40px; height: 40px; }
+.home-header .avatar { width: 42px; height: 42px; border: 1px solid #f4cbd4; background: #fce8ed; color: #883d51; }
+.em-journeys-refined > h1 { text-align: left; font-size: 25px; font-weight: 800; margin: 4px 0 24px; letter-spacing: -.5px; }
+.em-journeys-refined .em-tab-primary { border: 1px solid #ff6487; background: #fff0f4; color: #d92559; }
+@media(max-width: 360px) { .home-header { padding-inline: 12px; gap: 6px; } .home-header .header-actions { gap: 3px; } .home-header .em-refined-brand { font-size: 20px; gap: 5px; } .em-refined-brand svg { width: 23px; } }
