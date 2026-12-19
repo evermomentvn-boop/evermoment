@@ -513,3 +513,56 @@
   .journey-picker-screen .journey-picker-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 12px; box-sizing: border-box; }
   .journey-picker-toolbar { padding-inline: max(20px, calc((100% - 960px) / 2)); }
 }
+
+/* On phones the date is a quiet caption, leaving the focus on memories. */
+@media (max-width: 768px) {
+  .journey-timeline-entry {
+    margin-top: 14px;
+  }
+
+  .journey-timeline-date {
+    gap: 5px;
+    margin-bottom: 6px;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 13px;
+    line-height: 18px;
+    color: #666f7d;
+  }
+
+  .journey-timeline-date > span {
+    display: inline-block;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+  }
+
+  .journey-timeline-date > div {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .journey-timeline-date strong {
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+    font-weight: 500;
+  }
+
+  .journey-timeline-date small {
+    font-size: 12px;
+    color: #666f7d;
+  }
+
+  .journey-moment-grid {
+    margin-top: 6px;
+  }
+}
