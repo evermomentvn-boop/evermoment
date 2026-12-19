@@ -322,7 +322,7 @@ useEffect(() => {
     const user = session?.user ?? null;
     setAuthUser(user);
 
-    if (user) {
+    if (user && _event !== "USER_UPDATED") {
   routeAuthenticatedUser(user);
 }
   });
