@@ -804,14 +804,15 @@ async function loadFiles(folder) {
 
   return (
     <main
+      className={screen === "dashboard" ? "em-dashboard-shell" : undefined}
       style={{
-        minHeight: "100vh",
-        background: "#f4f6fa",
+        minHeight: screen === "dashboard" ? undefined : "100vh",
+        background: screen === "dashboard" ? "#fffdfb" : "#f4f6fa",
         display: "flex",
         justifyContent: "center",
-        alignItems: "center",
+        alignItems: screen === "dashboard" ? "stretch" : "center",
         fontFamily: "Arial, sans-serif",
-        padding: "20px",
+        padding: screen === "dashboard" ? 0 : "max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))",
       }}
     >
       {screen === "home" && (

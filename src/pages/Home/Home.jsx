@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import "./Home.css";
 import { supabase } from "../../supabase";
 import HouseholdSpace from "./HouseholdSpace/HouseholdSpace";
@@ -8,7 +8,7 @@ const ENABLE_FAMILY_FEATURES = false;
 
 export default function Home({
   onOpenSharedJourney,
-  mainTab = "home",
+  mainTab: requestedTab = "home",
   onMainTabChange,
   initialOpenedHousehold = null,
     customerId,
@@ -31,6 +31,14 @@ onDeleteJourney,
 onUpdateJourney,
 }) {
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const mainTab = !ENABLE_FAMILY_FEATURES && requestedTab === "notifications" ? "home" : requestedTab;
+  const previousTab = useRef(mainTab);
+  useLayoutEffect(() => {
+    if (previousTab.current !== mainTab) {
+      previousTab.current = mainTab;
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [mainTab]);
   const setMainTab = (tab) => onMainTabChange?.(tab);
   const [notificationFilter, setNotificationFilter] = useState("all");
   const [readNotificationKeys, setReadNotificationKeys] = useState(() => {
@@ -494,7 +502,7 @@ if (ENABLE_FAMILY_FEATURES && openedHousehold) {
 )}
 </div>
       </header>
-      {(mainTab === "home" || (!ENABLE_FAMILY_FEATURES && mainTab === "notifications")) && <>
+      {mainTab === "home" && <>
       {ENABLE_FAMILY_FEATURES && (<section className="family-card">
   <div className="family-card-overlay">
     <div className="family-card-top">
@@ -1145,13 +1153,13 @@ title="Bấm để vào không gian Nhà"
         </div>
       </section>}
       {mainTab === "profile" && <section className="em-tab-screen"><h1>👤 Cá nhân</h1><div className="em-profile-hero"><div className="em-profile-avatar">{(currentUser?.email || "E").charAt(0).toUpperCase()}</div><h2>{currentUser?.user_metadata?.full_name || "Tài khoản EverMoment"}</h2><p>{currentUser?.email || ""}</p></div><div className="em-tab-cards">{ENABLE_FAMILY_FEATURES && (<button type="button" className="em-tab-card" onClick={() => setMainTab("home")}><span>🏠</span><strong>Nhà của tôi</strong><b>›</b></button>)}<button type="button" className="em-tab-card" onClick={() => setMainTab("journeys")}><span>🌿</span><strong>Hành trình của tôi</strong><b>›</b></button><div className="em-tab-card"><span>🔒</span><span><strong>Quyền riêng tư</strong><small>{ENABLE_FAMILY_FEATURES ? "Nhà riêng tư và nội dung được chia sẻ theo quyền thành viên." : "Quản lý nội dung cá nhân của bạn."}</small></span></div><button type="button" className="em-tab-card em-logout" onClick={() => onLogout?.()}><span>↪</span><strong>Đăng xuất</strong><b>›</b></button></div></section>}
-<nav className="bottom-nav" style={ENABLE_FAMILY_FEATURES ? undefined : { gridTemplateColumns: "repeat(4, 1fr)" }} aria-label="Điều hướng EverMoment">
-  <button className={`nav-item ${mainTab === "home" ? "active" : ""}`} type="button" onClick={() => setMainTab("home")}>
+<nav className={`bottom-nav${ENABLE_FAMILY_FEATURES ? "" : " bottom-nav-personal"}`} aria-label="Điều hướng EverMoment">
+  <button className={`nav-item ${mainTab === "home" ? "active" : ""}`} aria-current={mainTab === "home" ? "page" : undefined} type="button" onClick={() => setMainTab("home")}>
     <span>⌂</span>
     <small>Trang chủ</small>
   </button>
 
-  <button className={`nav-item ${mainTab === "journeys" ? "active" : ""}`} type="button" onClick={() => setMainTab("journeys")}>
+  <button className={`nav-item ${mainTab === "journeys" ? "active" : ""}`} aria-current={mainTab === "journeys" ? "page" : undefined} type="button" onClick={() => setMainTab("journeys")}>
     <span>▱</span>
     <small>Hành trình</small>
   </button>
@@ -1160,12 +1168,12 @@ title="Bấm để vào không gian Nhà"
     +
   </button>
 
-  {ENABLE_FAMILY_FEATURES && (<button className={`nav-item ${mainTab === "notifications" ? "active" : ""}`} type="button" onClick={() => setMainTab("notifications")}>
+  {ENABLE_FAMILY_FEATURES && (<button className={`nav-item ${mainTab === "notifications" ? "active" : ""}`} aria-current={mainTab === "notifications" ? "page" : undefined} type="button" onClick={() => setMainTab("notifications")}>
     <span>♧</span>
     <small>Thông báo</small>
   </button>)}
 
-  <button className={`nav-item ${mainTab === "profile" ? "active" : ""}`} type="button" onClick={() => setMainTab("profile")}>
+  <button className={`nav-item ${mainTab === "profile" ? "active" : ""}`} aria-current={mainTab === "profile" ? "page" : undefined} type="button" onClick={() => setMainTab("profile")}>
     <span>♙</span>
     <small>Cá nhân</small>
   </button>
