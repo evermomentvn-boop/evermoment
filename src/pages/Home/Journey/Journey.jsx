@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../../../supabase";
 import "./Journey.css";
 
@@ -16,6 +16,21 @@ export default function Journey({
     const [showPicker, setShowPicker] = useState(false);
     const [selectedFiles, setSelectedFiles] = useState([]);
     const [showMomentMenu, setShowMomentMenu] = useState(false);
+    useEffect(() => {
+      if (!showMomentMenu) return;
+      const outside = event => {
+        if (!(event.target instanceof Element) || !event.target.closest(".journey-more-button, .journey-moment-menu")) {
+          setShowMomentMenu(false);
+        }
+      };
+      const escape = event => { if (event.key === "Escape") setShowMomentMenu(false); };
+      document.addEventListener("pointerdown", outside, true);
+      document.addEventListener("keydown", escape);
+      return () => {
+        document.removeEventListener("pointerdown", outside, true);
+        document.removeEventListener("keydown", escape);
+      };
+    }, [showMomentMenu]);
     const [isSelectingMoments, setIsSelectingMoments] = useState(false);
 const [selectedMomentFiles, setSelectedMomentFiles] = useState([]);
     return (
@@ -76,6 +91,7 @@ const [selectedMomentFiles, setSelectedMomentFiles] = useState([]);
             className="journey-more-button"
             onClick={() => setShowMomentMenu((current) => !current)}
             aria-label="Tùy chọn khoảnh khắc"
+            aria-expanded={showMomentMenu}
         >
             •••
         </button>
