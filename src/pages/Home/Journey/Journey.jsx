@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { supabase } from "../../../supabase";
 import "./Journey.css";
 
@@ -33,6 +33,93 @@ export default function Journey({
     }, [showMomentMenu]);
     const [isSelectingMoments, setIsSelectingMoments] = useState(false);
 const [selectedMomentFiles, setSelectedMomentFiles] = useState([]);
+    const pickerRef = useRef(null);
+    const addButtonRef = useRef(null);
+    const savingPickerRef = useRef(false);
+    const [savingPicker, setSavingPicker] = useState(false);
+    const [pickerError, setPickerError] = useState("");
+
+    useLayoutEffect(() => {
+      if (!showPicker || readOnly) return;
+      const dialog = pickerRef.current;
+      if (!dialog) return;
+      const previousBodyOverflow = document.body.style.overflow;
+      const previousRootOverflow = document.documentElement.style.overflow;
+      const scrollX = window.scrollX;
+      const scrollY = window.scrollY;
+      const trigger = addButtonRef.current;
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+      if (!dialog.open) dialog.showModal();
+      return () => {
+        if (dialog.open) dialog.close();
+        document.body.style.overflow = previousBodyOverflow;
+        document.documentElement.style.overflow = previousRootOverflow;
+        window.scrollTo(scrollX, scrollY);
+        trigger?.focus({ preventScroll: true });
+      };
+    }, [showPicker, readOnly]);
+
+    function openPicker() {
+      setSelectedFiles([]);
+      setPickerError("");
+      setShowMomentMenu(false);
+      setIsSelectingMoments(false);
+      setSelectedMomentFiles([]);
+      setShowPicker(true);
+    }
+
+    function closePicker() {
+      if (savingPickerRef.current) return;
+      setSelectedFiles([]);
+      setPickerError("");
+      setShowPicker(false);
+    }
+
+    async function savePicker() {
+      if (savingPickerRef.current || !selectedFiles.length || readOnly) return;
+      const customerId = localStorage.getItem("customerId");
+      if (!customerId || !selectedJourney?.id) {
+        setPickerError("Không xác định được hành trình hoặc kho đang đăng nhập.");
+        return;
+      }
+      savingPickerRef.current = true;
+      setSavingPicker(true);
+      setPickerError("");
+      const today = new Date();
+      const newMoment = {
+        id: Date.now(),
+        date: {
+          day: today.getDate(),
+          month: `Tháng ${today.getMonth() + 1}, ${today.getFullYear()}`,
+        },
+        files: [...selectedFiles],
+      };
+      try {
+        const { data, error } = await supabase.functions.invoke("save-journey-moment", {
+          body: { customerId, journeyId: selectedJourney.id, momentData: newMoment },
+        });
+        if (error || data?.success === false) throw error || new Error(data?.error || "Không lưu được khoảnh khắc.");
+        setJourneyMoments(current => {
+          const sameDayIndex = current.findIndex(moment =>
+            moment.date.day === newMoment.date.day && moment.date.month === newMoment.date.month);
+          if (sameDayIndex === -1) return [newMoment, ...current];
+          return current.map((moment, index) => {
+            if (index !== sameDayIndex) return moment;
+            const existingPaths = new Set(moment.files.map(file => file.path));
+            return { ...moment, files: [...moment.files, ...newMoment.files.filter(file => !existingPaths.has(file.path))] };
+          });
+        });
+        setSelectedFiles([]);
+        setShowPicker(false);
+      } catch (error) {
+        console.error("Không lưu được khoảnh khắc:", error);
+        setPickerError("Không lưu được khoảnh khắc. Vui lòng thử lại.");
+      } finally {
+        savingPickerRef.current = false;
+        setSavingPicker(false);
+      }
+    }
     return (
         <main className="journey-page">
             <header className="journey-header">
@@ -81,7 +168,9 @@ const [selectedMomentFiles, setSelectedMomentFiles] = useState([]);
         <button
             type="button"
             className="journey-add-moment"
-            onClick={() => setShowPicker(true)}
+            ref={addButtonRef}
+            aria-haspopup="dialog"
+            onClick={openPicker}
         >
             + Thêm khoảnh khắc
         </button>
@@ -283,156 +372,53 @@ const [selectedMomentFiles, setSelectedMomentFiles] = useState([]);
                         </div>
                     </div>
                 ))}
-                {!readOnly && showPicker && (
-                    <div className="journey-picker">
-                        <div className="journey-picker-header">
-                            <h3>Chọn khoảnh khắc</h3>
-
-                            <div className="journey-picker-actions">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSelectedFiles([]);
-                                        setShowPicker(false);
-                                    }}
-                                >
-                                    Hủy
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="journey-picker-done"
-                                    disabled={selectedFiles.length === 0}
-                                    onClick={async () => {
-                                        const today = new Date();
-
-                                        const newMoment = {
-                                            id: Date.now(),
-                                            date: {
-                                                day: today.getDate(),
-                                                month: `Tháng ${today.getMonth() + 1}, ${today.getFullYear()}`,
-                                            },
-                                            files: [...selectedFiles],
-                                        };
-                                        const customerId = localStorage.getItem("customerId");
-                                        if (!customerId) {
-    alert("Không xác định được kho đang đăng nhập.");
-    return;
-}
-
-const { error: saveError } = await supabase.functions.invoke(
-  "save-journey-moment",
-  {
-    body: {
-      customerId: customerId,
-      journeyId: selectedJourney.id,
-      momentData: newMoment,
-    },
-  }
-);
-
-if (saveError) {
-    console.error("Không lưu được hành trình:", saveError);
-    alert("Không lưu được khoảnh khắc. Vui lòng thử lại.");
-    return;
-}
-                                        setJourneyMoments((current) => {
-                                            const sameDayIndex = current.findIndex(
-                                                (moment) =>
-                                                    moment.date.day === newMoment.date.day &&
-                                                    moment.date.month === newMoment.date.month
-                                            );
-
-                                            // Chưa có ngày này → tạo cụm mới
-                                            if (sameDayIndex === -1) {
-                                                return [newMoment, ...current];
-                                            }
-
-                                            // Đã có ngày này → thêm ảnh/video vào cụm cũ
-                                            return current.map((moment, index) => {
-                                                if (index !== sameDayIndex) return moment;
-
-                                                const existingPaths = new Set(
-                                                    moment.files.map((file) => file.path)
-                                                );
-
-                                                const newFiles = newMoment.files.filter(
-                                                    (file) => !existingPaths.has(file.path)
-                                                );
-
-                                                return {
-                                                    ...moment,
-                                                    files: [...moment.files, ...newFiles],
-                                                };
-                                            });
-                                        });
-
-                                        setSelectedFiles([]);
-                                        setShowPicker(false);
-                                    }}
-                                >
-                                    Xong ({selectedFiles.length})
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="journey-picker-grid">
-                            {allFiles.map((file, index) => (
-                                <div
-                                    className={`journey-picker-item ${selectedFiles.some((item) => item.path === file.path)
-                                            ? "selected"
-                                            : ""
-                                        }`}
-                                    key={file.path || index}
-                                    onClick={() => {
-                                        setSelectedFiles((current) => {
-                                            const alreadySelected = current.some(
-                                                (item) => item.path === file.path
-                                            );
-
-                                            if (alreadySelected) {
-                                                return current.filter(
-                                                    (item) => item.path !== file.path
-                                                );
-                                            }
-
-                                            return [...current, file];
-                                        });
-                                    }}
-                                >
-                                    {file.type?.startsWith("video") ? (
-                                        <>
-                                            {file.thumbnail ? (
-                                                <img src={file.thumbnail} alt="" />
-                                            ) : (
-                                                <video
-                                                    src={file.url}
-                                                    muted
-                                                    playsInline
-                                                    preload="auto"
-                                                    onLoadedMetadata={(e) => {
-                                                        const video = e.currentTarget;
-                                                        if (video.duration > 0.2) video.currentTime = 0.1;
-                                                    }}
-                                                />
-                                            )}
-                                            <span className="journey-video-play">▶</span>
-                                        </>
-                                    ) : (
-                                        <img
-                                            src={file.thumbnail || file.url}
-                                            alt=""
-                                        />
-                                    )}
-                                    {selectedFiles.some((item) => item.path === file.path) && (
-                                        <span className="journey-selected-check">✓</span>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
             </section>
+            {!readOnly && showPicker && (
+              <dialog ref={pickerRef} className="journey-picker-screen"
+                aria-labelledby="journey-picker-title"
+                onCancel={event => { event.preventDefault(); closePicker(); }}>
+                <div className="journey-picker-screen-layout">
+                  <header className="journey-picker-toolbar">
+                    <button type="button" className="journey-picker-cancel" disabled={savingPicker} onClick={closePicker}>Hủy</button>
+                    <h2 id="journey-picker-title">Chọn khoảnh khắc</h2>
+                    <button type="button" className="journey-picker-confirm"
+                      disabled={savingPicker || selectedFiles.length === 0} onClick={savePicker}>
+                      {savingPicker ? "Đang lưu…" : `Xong (${selectedFiles.length})`}
+                    </button>
+                  </header>
+                  {pickerError && <p role="alert" className="journey-picker-error">{pickerError}</p>}
+                  <div className="journey-picker-scroll">
+                    {!allFiles.length && <p className="journey-picker-empty">Thư viện chưa có ảnh hoặc video.</p>}
+                    <div className="journey-picker-grid">
+                      {allFiles.map((file, index) => {
+                        const isSelected = selectedFiles.some(item => item.path === file.path);
+                        const isVideo = file.type?.startsWith("video");
+                        return (
+                          <button type="button" key={file.path || index}
+                            className={`journey-picker-item${isSelected ? " selected" : ""}`}
+                            aria-pressed={isSelected} aria-label={`${isSelected ? "Bỏ chọn" : "Chọn"} ${file.name || (isVideo ? "video" : "ảnh")}`}
+                            disabled={savingPicker}
+                            onClick={() => setSelectedFiles(current => current.some(item => item.path === file.path)
+                              ? current.filter(item => item.path !== file.path) : [...current, file])}>
+                            {isVideo && !file.thumbnail ? (
+                              <video src={file.url} muted playsInline preload="metadata"
+                                onLoadedMetadata={event => {
+                                  const video = event.currentTarget;
+                                  if (video.duration > 0.2) video.currentTime = 0.1;
+                                }} />
+                            ) : (
+                              <img src={file.thumbnail || file.url} alt="" loading="lazy" decoding="async" />
+                            )}
+                            {isVideo && <span className="journey-video-play" aria-hidden="true">▶</span>}
+                            <span className={`journey-picker-check${isSelected ? " is-selected" : ""}`} aria-hidden="true">{isSelected ? "✓" : ""}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </dialog>
+            )}
         </main>
     );
 }
