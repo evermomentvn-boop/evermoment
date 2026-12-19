@@ -3,6 +3,9 @@ import "./Home.css";
 import { supabase } from "../../supabase";
 import HouseholdSpace from "./HouseholdSpace/HouseholdSpace";
 import FamilyPost from "./HouseholdSpace/FamilyPost";
+// Personal-first release: retain family features for future activation.
+const ENABLE_FAMILY_FEATURES = false;
+
 export default function Home({
   onOpenSharedJourney,
   mainTab = "home",
@@ -70,7 +73,7 @@ const [household, setHousehold] = useState(null);
 const [receivedJourneys, setReceivedJourneys] = useState([]);
 const [receivedError, setReceivedError] = useState("");
 useEffect(() => {
-  if (!household?.id || household.created_by !== authUser?.id) {
+  if (!ENABLE_FAMILY_FEATURES || !household?.id || household.created_by !== authUser?.id) {
     setReceivedJourneys([]);
     setReceivedError("");
     return;
@@ -118,7 +121,7 @@ const [myPostInteractions, setMyPostInteractions] = useState([]);
 const [openedInteractionPost, setOpenedInteractionPost] = useState(null);
 const [showJoinedHouseholds, setShowJoinedHouseholds] = useState(false);
 useEffect(() => {
-  if (!authUser?.id) { setFamilyActivities([]); setJoinedHouseUpdates({}); return; }
+  if (!ENABLE_FAMILY_FEATURES || !authUser?.id) { setFamilyActivities([]); setJoinedHouseUpdates({}); return; }
   let alive = true;
   async function refreshFamilyActivity() {
     if (household?.id && household.created_by === authUser.id) {
@@ -226,6 +229,7 @@ const activeCustomerHousehold =
     ? customerHouseholds[0].customer_households
     : null;
 useEffect(() => {
+  if (!ENABLE_FAMILY_FEATURES) return;
   async function loadCustomerHouseholds() {
     console.log("DEBUG ID:", {
   customerId,
@@ -299,6 +303,7 @@ useEffect(() => {
 
     if (!user) return;
 setCurrentUser(user);
+    if (!ENABLE_FAMILY_FEATURES) return;
     // The house owner is recorded in households.created_by. Do not assume
     // there is also a separate owner row in household_members.
     const { data: house, error: houseError } = await supabase
@@ -407,7 +412,7 @@ if (!user) {
   console.log("INVITE CREATED:", data);
   alert(`Mã mời: ${data.invite_code}`);
 }
-if (openedHousehold) {
+if (ENABLE_FAMILY_FEATURES && openedHousehold) {
   return (
     <HouseholdSpace
       household={openedHousehold}
@@ -424,9 +429,9 @@ if (openedHousehold) {
         <div className="brand em-refined-brand"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 19a4 4 0 0 1-1-7.9A7 7 0 0 1 18.5 10 4.5 4.5 0 0 1 18 19H6Z"/><path d="M10 19v-2h4v2"/></svg><span>EverMoment</span></div>
 
         <div className="header-actions">
-  <button className="icon-button" aria-label="Thông báo" type="button" onClick={() => setMainTab("notifications")}>
+  {ENABLE_FAMILY_FEATURES && (<button className="icon-button" aria-label="Thông báo" type="button" onClick={() => setMainTab("notifications")}>
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-  </button>
+  </button>)}
 
   <button
     className="avatar"
@@ -489,8 +494,8 @@ if (openedHousehold) {
 )}
 </div>
       </header>
-      {mainTab === "home" && <>
-      <section className="family-card">
+      {(mainTab === "home" || (!ENABLE_FAMILY_FEATURES && mainTab === "notifications")) && <>
+      {ENABLE_FAMILY_FEATURES && (<section className="family-card">
   <div className="family-card-overlay">
     <div className="family-card-top">
       <div className="family-title">
@@ -655,8 +660,8 @@ if (openedHousehold) {
   <span>•</span> Riêng tư
 </div>
   </div>
-</section>
-{showOwnerMembers && household?.created_by === currentUser?.id && (
+</section>)}
+{ENABLE_FAMILY_FEATURES && showOwnerMembers && household?.created_by === currentUser?.id && (
   <section style={{ margin: "12px 16px", padding: 16, borderRadius: 16, background: "#f7f8fb" }}>
     <h3 style={{ marginTop: 0 }}>Quản lý thành viên Nhà</h3>
     <p>👑 Bạn · Chủ Nhà</p>
@@ -675,7 +680,7 @@ if (openedHousehold) {
 )}
 <section className="recent-section">
   {/* DANH SÁCH NHÀ ĐÃ THAM GIA */}
-<section className="joined-households-section">
+{ENABLE_FAMILY_FEATURES && (<section className="joined-households-section">
   <button
     type="button"
     onClick={() => setShowJoinedHouseholds(!showJoinedHouseholds)}
@@ -721,7 +726,7 @@ title="Bấm để vào không gian Nhà"
       )}
     </div>
   )}
-</section>
+</section>)}
   <div className="section-heading">
     <h2>Gần đây</h2>
     <button
@@ -959,8 +964,8 @@ title="Bấm để vào không gian Nhà"
       )}
     </div>
   ))}
-    {receivedError && <p role="alert" style={{ color: "#b42318" }}>Lỗi tải hành trình Nhà: {receivedError}</p>}
-    {receivedJourneys.map(journey => (
+    {ENABLE_FAMILY_FEATURES && receivedError && <p role="alert" style={{ color: "#b42318" }}>Lỗi tải hành trình Nhà: {receivedError}</p>}
+    {ENABLE_FAMILY_FEATURES && receivedJourneys.map(journey => (
       <div className="journey-custom-block" key={`shared-${journey.id}`}>
         <button type="button" className="journey-item"
           onClick={() => onOpenSharedJourney?.(journey, household, "home")}
@@ -1106,7 +1111,7 @@ title="Bấm để vào không gian Nhà"
     </div>
   </div>
 )}</section>}
-      {mainTab === "notifications" && <section className="em-tab-screen em-notifications">
+      {ENABLE_FAMILY_FEATURES && mainTab === "notifications" && <section className="em-tab-screen em-notifications">
         <div className="em-notification-top"><h1>Thông báo</h1><button type="button" onClick={() => {
           const keys = [...myPostInteractions.map(item => "interaction:" + (item.id || item.post_id + ":" + item.user_id + ":" + item.type)), ...joinedHouseholds.filter(item => joinedHouseUpdates[item.household_id]).map(item => "house:" + item.household_id)];
           setReadNotificationKeys(previous => { const next = [...new Set([...previous, ...keys])]; localStorage.setItem("evermoment-notification-read", JSON.stringify(next.slice(-500))); return next; });
@@ -1139,8 +1144,8 @@ title="Bấm để vào không gian Nhà"
           {(showAllFamilyPosts ? familyActivities : familyActivities.slice(0, 3)).map(item => <FamilyPost key={item.id} post={item} userId={authUser?.id} authorName={item.authorName} compact />)}
         </div>
       </section>}
-      {mainTab === "profile" && <section className="em-tab-screen"><h1>👤 Cá nhân</h1><div className="em-profile-hero"><div className="em-profile-avatar">{(currentUser?.email || "E").charAt(0).toUpperCase()}</div><h2>{currentUser?.user_metadata?.full_name || "Tài khoản EverMoment"}</h2><p>{currentUser?.email || ""}</p></div><div className="em-tab-cards"><button type="button" className="em-tab-card" onClick={() => setMainTab("home")}><span>🏠</span><strong>Nhà của tôi</strong><b>›</b></button><button type="button" className="em-tab-card" onClick={() => setMainTab("journeys")}><span>🌿</span><strong>Hành trình của tôi</strong><b>›</b></button><div className="em-tab-card"><span>🔒</span><span><strong>Quyền riêng tư</strong><small>Nhà riêng tư và nội dung được chia sẻ theo quyền thành viên.</small></span></div><button type="button" className="em-tab-card em-logout" onClick={() => onLogout?.()}><span>↪</span><strong>Đăng xuất</strong><b>›</b></button></div></section>}
-<nav className="bottom-nav" aria-label="Điều hướng EverMoment">
+      {mainTab === "profile" && <section className="em-tab-screen"><h1>👤 Cá nhân</h1><div className="em-profile-hero"><div className="em-profile-avatar">{(currentUser?.email || "E").charAt(0).toUpperCase()}</div><h2>{currentUser?.user_metadata?.full_name || "Tài khoản EverMoment"}</h2><p>{currentUser?.email || ""}</p></div><div className="em-tab-cards">{ENABLE_FAMILY_FEATURES && (<button type="button" className="em-tab-card" onClick={() => setMainTab("home")}><span>🏠</span><strong>Nhà của tôi</strong><b>›</b></button>)}<button type="button" className="em-tab-card" onClick={() => setMainTab("journeys")}><span>🌿</span><strong>Hành trình của tôi</strong><b>›</b></button><div className="em-tab-card"><span>🔒</span><span><strong>Quyền riêng tư</strong><small>{ENABLE_FAMILY_FEATURES ? "Nhà riêng tư và nội dung được chia sẻ theo quyền thành viên." : "Quản lý nội dung cá nhân của bạn."}</small></span></div><button type="button" className="em-tab-card em-logout" onClick={() => onLogout?.()}><span>↪</span><strong>Đăng xuất</strong><b>›</b></button></div></section>}
+<nav className="bottom-nav" style={ENABLE_FAMILY_FEATURES ? undefined : { gridTemplateColumns: "repeat(4, 1fr)" }} aria-label="Điều hướng EverMoment">
   <button className={`nav-item ${mainTab === "home" ? "active" : ""}`} type="button" onClick={() => setMainTab("home")}>
     <span>⌂</span>
     <small>Trang chủ</small>
@@ -1155,10 +1160,10 @@ title="Bấm để vào không gian Nhà"
     +
   </button>
 
-  <button className={`nav-item ${mainTab === "notifications" ? "active" : ""}`} type="button" onClick={() => setMainTab("notifications")}>
+  {ENABLE_FAMILY_FEATURES && (<button className={`nav-item ${mainTab === "notifications" ? "active" : ""}`} type="button" onClick={() => setMainTab("notifications")}>
     <span>♧</span>
     <small>Thông báo</small>
-  </button>
+  </button>)}
 
   <button className={`nav-item ${mainTab === "profile" ? "active" : ""}`} type="button" onClick={() => setMainTab("profile")}>
     <span>♙</span>
