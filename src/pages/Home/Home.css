@@ -1369,3 +1369,68 @@ button.em-tab-card{cursor:pointer}
 .em-journeys-refined > h1 { text-align: left; font-size: 25px; font-weight: 800; margin: 4px 0 24px; letter-spacing: -.5px; }
 .em-journeys-refined .em-tab-primary { border: 1px solid #ff6487; background: #fff0f4; color: #d92559; }
 @media(max-width: 360px) { .home-header { padding-inline: 12px; gap: 6px; } .home-header .header-actions { gap: 3px; } .home-header .em-refined-brand { font-size: 20px; gap: 5px; } .em-refined-brand svg { width: 23px; } }
+
+/* Profile avatar: a native dialog keeps taps and keyboard focus in the sheet. */
+.em-avatar-content {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.em-avatar-content img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.em-profile-avatar {
+  position: relative;
+  padding: 0;
+  box-sizing: border-box;
+  color: #14213d;
+  cursor: pointer;
+}
+.em-profile-avatar:disabled { cursor: default; }
+.em-avatar-camera {
+  position: absolute;
+  right: -7px;
+  bottom: -3px;
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #a33e59;
+  background: #ffe4eb;
+}
+.em-avatar-dialog {
+  position: fixed;
+  width: min(420px, calc(100% - 32px));
+  max-width: 100%;
+  max-height: calc(100% - 32px);
+  padding: 0;
+  margin: auto;
+  border: 0;
+  border-radius: 24px;
+  background: #fffdfb;
+  color: #14213d;
+  text-align: left;
+  box-shadow: 0 16px 60px rgba(20, 33, 61, .17);
+  overflow: auto;
+  box-sizing: border-box;
+}
+.em-avatar-dialog::backdrop { background: rgba(20, 26, 42, .38); }
+.em-avatar-sheet { padding: 18px; }
+.em-avatar-sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.em-avatar-sheet-header h2 { color: #14213d; margin: 0; font-size: 20px; font-weight: 700; }
+.em-avatar-sheet-header button { border: 0; background: #f3f0ef; color: #14213d; border-radius: 50%; width: 40px; height: 40px; font-size: 24px; cursor: pointer; }
+.em-avatar-action { display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:12px; box-sizing:border-box; border:0; border-radius:12px; background:transparent; color:#14213d; font-size:16px; font-weight:600; text-align:left; cursor:pointer; }
+.em-avatar-action > span { display:grid; place-items:center; flex:0 0 34px; height:34px; background:#fce8ed; color:#a33e59; border-radius:10px; font-size:22px; }
+.em-avatar-action:hover, .em-avatar-action:focus-visible { background:#fff0f3; }
+.em-avatar-action:disabled { opacity:.55; cursor:wait; }
+.em-avatar-danger { color:#c63d3d; }
+.em-avatar-preview { display:block; width:100%; max-height:58dvh; object-fit:contain; border-radius:14px; background:#f3efed; }
+.em-avatar-hint { margin:12px 4px 0; font-size:12px; color:#6e7482; line-height:1.5; }
+.em-avatar-error { margin:12px 4px 0; color:#b42318; font-size:14px; overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .em-avatar-dialog { inset:auto 0 0; width:100%; max-width:100%; max-height:85dvh; margin:0; border-radius:24px 24px 0 0; }
+  .em-avatar-sheet { padding:18px max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+}
