@@ -353,3 +353,35 @@
   object-fit: cover;
   display: block;
 }
+
+/* Journey detail uses the full mobile viewport, not the legacy card shell. */
+@media (max-width: 768px) {
+  #root:has(> main > .journey-page) {
+    width: 100%;
+    border-inline: 0;
+  }
+
+  #root > main:has(> .journey-page) {
+    width: 100%;
+    min-width: 0;
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    box-sizing: border-box;
+    padding: 0 !important;
+    background: #fffdfb !important;
+    align-items: stretch !important;
+  }
+
+  .journey-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    padding: max(24px, env(safe-area-inset-top, 0px))
+      max(20px, env(safe-area-inset-right, 0px))
+      max(24px, env(safe-area-inset-bottom, 0px))
+      max(20px, env(safe-area-inset-left, 0px));
+  }
+}
