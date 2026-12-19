@@ -5,6 +5,43 @@ import HouseholdSpace from "./HouseholdSpace/HouseholdSpace";
 import FamilyPost from "./HouseholdSpace/FamilyPost";
 // Personal-first release: retain family features for future activation.
 const ENABLE_FAMILY_FEATURES = false;
+const AVATAR_KEY = "evermoment_avatar_path";
+
+function ownAvatarPath(user) {
+  const path = user?.user_metadata?.[AVATAR_KEY];
+  const prefix = user?.id ? user.id + "/_profile/" : "";
+  if (!prefix || typeof path !== "string" || !path.startsWith(prefix)) return null;
+  return /^avatar-[a-f0-9-]+\.jpg$/.test(path.slice(prefix.length)) ? path : null;
+}
+
+async function prepareAvatar(file) {
+  if (!file.type.startsWith("image/") || file.size > 25 * 1024 * 1024) {
+    throw new Error("Hãy chọn ảnh JPG, PNG hoặc ảnh điện thoại dưới 25 MB.");
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    if (!side) throw new Error("Không thể đọc ảnh này.");
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = Math.min(512, side);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Không xử lý được ảnh.");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2,
+      side, side, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => canvas.toBlob(
+      blob => blob ? resolve(blob) : reject(new Error("Không xử lý được ảnh.")),
+      "image/jpeg", 0.86
+    ));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 
 export default function Home({
   onOpenSharedJourney,
@@ -77,6 +114,27 @@ const [editJourneyImage, setEditJourneyImage] = useState(null);
   const [newJourneyTitle, setNewJourneyTitle] = useState("");
 const [newJourneyDescription, setNewJourneyDescription] = useState("");
 const [openJourneyMenuId, setOpenJourneyMenuId] = useState(null);
+useEffect(() => {
+  if (openJourneyMenuId === null) return;
+  function dismissOutside(event) {
+    if (!(event.target instanceof Element) || !event.target.closest(".journey-menu-wrapper")) {
+      setOpenJourneyMenuId(null);
+    }
+  }
+  function dismissEscape(event) {
+    if (event.key === "Escape") setOpenJourneyMenuId(null);
+  }
+  document.addEventListener("pointerdown", dismissOutside, true);
+  document.addEventListener("keydown", dismissEscape);
+  return () => {
+    document.removeEventListener("pointerdown", dismissOutside, true);
+    document.removeEventListener("keydown", dismissEscape);
+  };
+}, [openJourneyMenuId]);
+useEffect(() => {
+  setOpenJourneyMenuId(null);
+  setShowAccountMenu(false);
+}, [mainTab]);
 const [household, setHousehold] = useState(null);
 const [receivedJourneys, setReceivedJourneys] = useState([]);
 const [receivedError, setReceivedError] = useState("");
@@ -230,6 +288,88 @@ async function removeHouseMember(member) {
   setMemberActionBusy(false);
 }
 const [currentUser, setCurrentUser] = useState(null);
+const profileUser = authUser || currentUser;
+const avatarPath = ownAvatarPath(profileUser);
+const avatarUrl = avatarPath ? supabase.storage.from("memories").getPublicUrl(avatarPath).data.publicUrl : null;
+const avatarInitial = (profileUser?.email || "E").charAt(0).toUpperCase();
+const avatarDialogRef = useRef(null);
+const avatarInputRef = useRef(null);
+const [avatarView, setAvatarView] = useState("menu");
+const [avatarBusy, setAvatarBusy] = useState(false);
+const [avatarError, setAvatarError] = useState("");
+const [avatarBroken, setAvatarBroken] = useState(false);
+useEffect(() => {
+  setAvatarBroken(false);
+}, [avatarUrl]);
+
+function openAvatarDialog() {
+  setAvatarView("menu");
+  setAvatarError("");
+  avatarDialogRef.current?.showModal();
+}
+
+async function changeAvatar(file) {
+  if (!file || avatarBusy || !profileUser?.id) return;
+  setAvatarBusy(true);
+  setAvatarError("");
+  const previousPath = ownAvatarPath(profileUser);
+  let nextPath = null;
+  let uploaded = false;
+  try {
+    // Store only the small avatar in its own folder, never as a memory.
+    const blob = await prepareAvatar(file);
+    const { data: { user }, error: identityError } = await supabase.auth.getUser();
+    if (identityError || user?.id !== profileUser.id) throw new Error("Phiên đăng nhập đã thay đổi. Vui lòng thử lại.");
+    nextPath = user.id + "/_profile/avatar-" + crypto.randomUUID() + ".jpg";
+    const { error: uploadError } = await supabase.storage.from("memories").upload(nextPath, blob, {
+      contentType: "image/jpeg", cacheControl: "3600", upsert: false,
+    });
+    if (uploadError) throw uploadError;
+    uploaded = true;
+    const { data, error } = await supabase.auth.updateUser({ data: { [AVATAR_KEY]: nextPath } });
+    if (error) throw error;
+    uploaded = false;
+    setCurrentUser(data.user);
+    setAvatarView("menu");
+    avatarDialogRef.current?.close();
+    if (previousPath) {
+      const { error: cleanupError } = await supabase.storage.from("memories").remove([previousPath]);
+      if (cleanupError) console.warn("Không dọn được ảnh đại diện cũ:", cleanupError.message);
+    }
+  } catch (error) {
+    if (uploaded && nextPath) await supabase.storage.from("memories").remove([nextPath]).catch(() => {});
+    setAvatarError(error.message || "Không đổi được ảnh đại diện. Vui lòng thử lại.");
+  } finally {
+    setAvatarBusy(false);
+  }
+}
+
+async function removeAvatar() {
+  if (!avatarPath || !profileUser?.id || avatarBusy) return;
+  setAvatarBusy(true);
+  setAvatarError("");
+  try {
+    const { data: { user }, error: identityError } = await supabase.auth.getUser();
+    if (identityError || user?.id !== profileUser.id) throw new Error("Phiên đăng nhập đã thay đổi.");
+    const { data, error } = await supabase.auth.updateUser({ data: { [AVATAR_KEY]: null } });
+    if (error) throw error;
+    setCurrentUser(data.user);
+    const { error: cleanupError } = await supabase.storage.from("memories").remove([avatarPath]);
+    if (cleanupError) {
+      setAvatarError("Đã gỡ ảnh khỏi hồ sơ, nhưng chưa xóa được tệp ảnh cũ.");
+      return;
+    }
+    avatarDialogRef.current?.close();
+  } catch (error) {
+    setAvatarError(error.message || "Không gỡ được ảnh đại diện. Vui lòng thử lại.");
+  } finally {
+    setAvatarBusy(false);
+  }
+}
+
+const avatarContent = avatarUrl && !avatarBroken
+  ? <img src={avatarUrl} alt="" onError={() => setAvatarBroken(true)} />
+  : avatarInitial;
 const [customerHouseholds, setCustomerHouseholds] = useState([]);
 const [joinHouseCode, setJoinHouseCode] = useState("");
 const activeCustomerHousehold =
@@ -447,9 +587,7 @@ if (ENABLE_FAMILY_FEATURES && openedHousehold) {
     title="Tài khoản"
     type="button"
   >
-    <span>
-      {(currentUser?.email || "S").charAt(0).toUpperCase()}
-    </span>
+    <span className="em-avatar-content">{avatarContent}</span>
   </button>
   {showAccountMenu && (
   <div
@@ -836,6 +974,7 @@ title="Bấm để vào không gian Nhà"
               type="button"
               className="journey-menu-button"
               aria-label="Tùy chọn hành trình"
+              aria-expanded={openJourneyMenuId === journey.id}
               onClick={() =>
                 setOpenJourneyMenuId((current) =>
                   current === journey.id ? null : journey.id
@@ -1152,7 +1291,24 @@ title="Bấm để vào không gian Nhà"
           {(showAllFamilyPosts ? familyActivities : familyActivities.slice(0, 3)).map(item => <FamilyPost key={item.id} post={item} userId={authUser?.id} authorName={item.authorName} compact />)}
         </div>
       </section>}
-      {mainTab === "profile" && <section className="em-tab-screen"><h1>👤 Cá nhân</h1><div className="em-profile-hero"><div className="em-profile-avatar">{(currentUser?.email || "E").charAt(0).toUpperCase()}</div><h2>{currentUser?.user_metadata?.full_name || "Tài khoản EverMoment"}</h2><p>{currentUser?.email || ""}</p></div><div className="em-tab-cards">{ENABLE_FAMILY_FEATURES && (<button type="button" className="em-tab-card" onClick={() => setMainTab("home")}><span>🏠</span><strong>Nhà của tôi</strong><b>›</b></button>)}<button type="button" className="em-tab-card" onClick={() => setMainTab("journeys")}><span>🌿</span><strong>Hành trình của tôi</strong><b>›</b></button><div className="em-tab-card"><span>🔒</span><span><strong>Quyền riêng tư</strong><small>{ENABLE_FAMILY_FEATURES ? "Nhà riêng tư và nội dung được chia sẻ theo quyền thành viên." : "Quản lý nội dung cá nhân của bạn."}</small></span></div><button type="button" className="em-tab-card em-logout" onClick={() => onLogout?.()}><span>↪</span><strong>Đăng xuất</strong><b>›</b></button></div></section>}
+      {mainTab === "profile" && <section className="em-tab-screen"><h1>👤 Cá nhân</h1><div className="em-profile-hero"><button type="button" className="em-profile-avatar" aria-label="Tùy chọn ảnh đại diện" aria-haspopup="dialog" onClick={openAvatarDialog} disabled={!profileUser?.id}><span className="em-avatar-content">{avatarContent}</span><span className="em-avatar-camera" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10H2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><h2>{profileUser?.user_metadata?.full_name || "Tài khoản EverMoment"}</h2><p>{profileUser?.email || ""}</p></div><div className="em-tab-cards">{ENABLE_FAMILY_FEATURES && (<button type="button" className="em-tab-card" onClick={() => setMainTab("home")}><span>🏠</span><strong>Nhà của tôi</strong><b>›</b></button>)}<button type="button" className="em-tab-card" onClick={() => setMainTab("journeys")}><span>🌿</span><strong>Hành trình của tôi</strong><b>›</b></button><div className="em-tab-card"><span>🔒</span><span><strong>Quyền riêng tư</strong><small>{ENABLE_FAMILY_FEATURES ? "Nhà riêng tư và nội dung được chia sẻ theo quyền thành viên." : "Quản lý nội dung cá nhân của bạn."}</small></span></div><button type="button" className="em-tab-card em-logout" onClick={() => onLogout?.()}><span>↪</span><strong>Đăng xuất</strong><b>›</b></button></div></section>}
+<dialog className="em-avatar-dialog" ref={avatarDialogRef} aria-labelledby="em-avatar-dialog-title"
+  onClick={event => { if (event.target === event.currentTarget && !avatarBusy) event.currentTarget.close(); }}
+  onCancel={event => { if (avatarBusy) event.preventDefault(); }}>
+  <div className="em-avatar-sheet">
+    <header className="em-avatar-sheet-header"><h2 id="em-avatar-dialog-title">Ảnh đại diện</h2><button type="button" aria-label="Đóng" disabled={avatarBusy} onClick={() => avatarDialogRef.current?.close()}>×</button></header>
+    {avatarView === "preview" && avatarUrl ? <><img className="em-avatar-preview" src={avatarUrl} alt="Ảnh đại diện hiện tại" /><button type="button" className="em-avatar-action" onClick={() => setAvatarView("menu")}>← Quay lại</button></> :
+      <>
+        {avatarUrl && <button type="button" className="em-avatar-action" disabled={avatarBusy} onClick={() => setAvatarView("preview")}><span>▧</span>Xem ảnh đại diện</button>}
+        <button type="button" className="em-avatar-action" disabled={avatarBusy} onClick={() => avatarInputRef.current?.click()}><span>＋</span>{avatarUrl ? "Đổi ảnh đại diện" : "Thêm ảnh đại diện"}</button>
+        {avatarUrl && <button type="button" className="em-avatar-action em-avatar-danger" disabled={avatarBusy} onClick={removeAvatar}><span>−</span>Gỡ ảnh đại diện</button>}
+        <p className="em-avatar-hint">Ảnh được lưu cùng tài khoản và có thể xem qua liên kết ảnh trực tiếp.</p>
+      </>}
+    <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeAvatar(file); }} />
+    {avatarBusy && <p role="status">Đang cập nhật ảnh…</p>}
+    {avatarError && <p role="alert" className="em-avatar-error">{avatarError}</p>}
+  </div>
+</dialog>
 <nav className={`bottom-nav${ENABLE_FAMILY_FEATURES ? "" : " bottom-nav-personal"}`} aria-label="Điều hướng EverMoment">
   <button className={`nav-item ${mainTab === "home" ? "active" : ""}`} aria-current={mainTab === "home" ? "page" : undefined} type="button" onClick={() => setMainTab("home")}>
     <span>⌂</span>
