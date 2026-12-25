@@ -2,9 +2,9 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import "./Home.css";
 
 const inspirationSlides = [
-  ["Con lớn lên từng ngày", "Lưu tuổi thơ của con", "photo-1519689680058-324335c77eba", "#f8e8d5"],
+  ["Con lớn lên từng ngày", "Lưu lại những năm tháng con còn bé", "photo-1511895426328-dc8714191300", "#f8e8d5"],
   ["Một lần tuổi trẻ", "Lưu dấu thanh xuân", "photo-1529156069898-49953e39b3ac", "#e9e8d6"],
-  ["Nhà là nơi để trở về", "Lưu ký ức gia đình", "photo-1511895426328-dc8714191300", "#f8e5c8"],
+  ["Nhà là nơi để trở về", "Lưu ký ức gia đình", "photo-1511632765486-a01980e01a18", "#f8e5c8"],
   ["Chuyện của chúng mình", "Lưu hành trình tình yêu", "photo-1516589178581-6cd7833ae3b2", "#f5e1df"],
   ["Hành trình của tôi", "Lưu dấu những năm tháng trưởng thành", "photo-1472396961693-142e6e269027", "#e4eadc"],
   ["Những ngày bình dị", "Lưu những khoảnh khắc đời thường", "photo-1441974231531-c6227db76b6e", "#f0e7d7"],
