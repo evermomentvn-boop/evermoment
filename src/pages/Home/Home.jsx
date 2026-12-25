@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import "./Home.css";
 
 const inspirationSlides = [
-  ["Con lớn lên từng ngày", "Lưu lại những năm tháng con còn bé", "photo-1756982477255-3d338d26b855", "#f8e8d5"],
+  ["Con lớn lên từng ngày", "Lưu lại những năm tháng con còn bé", "/banners/childhood.webp.jfif", "#f8e8d5"],
   ["Một lần tuổi trẻ", "Lưu dấu thanh xuân", "photo-1529156069898-49953e39b3ac", "#e9e8d6"],
   ["Nhà là nơi để trở về", "Lưu ký ức gia đình", "photo-1511632765486-a01980e01a18", "#f8e5c8"],
   ["Chuyện của chúng mình", "Lưu hành trình tình yêu", "photo-1516589178581-6cd7833ae3b2", "#f5e1df"],
@@ -45,7 +45,7 @@ function InspirationCarousel({ onChoose }) {
       <div onTouchStart={e => {start.current=e.touches[0].clientX; swiped.current=false; setPaused(true);}} onTouchEnd={e => {if(start.current===null)return; const dx=e.changedTouches[0].clientX-start.current; start.current=null; if(Math.abs(dx)>35){swiped.current=true;move(dx<0?1:-1);}}}>
         {inspirationSlides.map(([title, subtitle, photo, color], i) => (
           <div key={title} className={"em-inspiration-slide"+(i===index?" is-active":"")} aria-hidden={i!==index} style={{background:color}}>
-            <img className="em-inspiration-photo" alt="" src={`https://images.unsplash.com/${photo}?auto=format&fit=crop&w=900&q=75`} />
+            <img className="em-inspiration-photo" alt="" src={photo.startsWith("/") ? `${import.meta.env.BASE_URL}${photo.slice(1)}` : `https://images.unsplash.com/${photo}?auto=format&fit=crop&w=900&q=75`} style={i === 0 ? { objectPosition: "center 28%" } : undefined} />
             <div className="em-inspiration-copy" style={{background:`linear-gradient(90deg,${color} 28%,${color} 39%,transparent 78%)`}}>
               <strong>{title}</strong><small>{subtitle}</small>
               <button type="button" tabIndex={i===index?0:-1} onClick={() => {if(!swiped.current) onChoose(title,subtitle); swiped.current=false;}}>Tạo hành trình →</button>
