@@ -1,5 +1,66 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import "./Home.css";
+
+const inspirationSlides = [
+  ["Con lớn lên từng ngày", "Lưu tuổi thơ của con", "photo-1519689680058-324335c77eba", "#f8e8d5"],
+  ["Một lần tuổi trẻ", "Lưu dấu thanh xuân", "photo-1529156069898-49953e39b3ac", "#e9e8d6"],
+  ["Nhà là nơi để trở về", "Lưu ký ức gia đình", "photo-1511895426328-dc8714191300", "#f8e5c8"],
+  ["Chuyện của chúng mình", "Lưu hành trình tình yêu", "photo-1516589178581-6cd7833ae3b2", "#f5e1df"],
+  ["Hành trình của tôi", "Lưu dấu những năm tháng trưởng thành", "photo-1472396961693-142e6e269027", "#e4eadc"],
+  ["Những ngày bình dị", "Lưu những khoảnh khắc đời thường", "photo-1441974231531-c6227db76b6e", "#f0e7d7"],
+];
+
+function InspirationCarousel({ onChoose }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const start = useRef(null);
+  const swiped = useRef(false);
+  useEffect(() => {
+    if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % inspirationSlides.length), 3000);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+  const move = delta => {
+    setPaused(true);
+    setIndex(i => (i + delta + inspirationSlides.length) % inspirationSlides.length);
+  };
+  return (
+    <section aria-label="Cảm hứng hành trình" className="em-inspiration" onFocusCapture={() => setPaused(true)}>
+      <style>{`
+        .em-inspiration { position:relative; margin:12px 20px 16px; border-radius:16px; overflow:hidden; aspect-ratio:3.5/1; min-height:108px; max-height:220px; background:#f8e8d5; touch-action:pan-y; }
+        .em-inspiration-slide { position:absolute; inset:0; opacity:0; transition:opacity .65s ease; pointer-events:none; }
+        .em-inspiration-slide.is-active { opacity:1; pointer-events:auto; }
+        .em-inspiration-photo { position:absolute; right:0; top:0; width:67%; height:100%; object-fit:cover; object-position:center; }
+        .em-inspiration-copy { position:absolute; inset:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; padding:10px 14px 22px; text-align:left; color:#382c25; }
+        .em-inspiration-copy strong { font-size:clamp(14px,3.7vw,25px); line-height:1.2; max-width:57%; }
+        .em-inspiration-copy small { font-size:clamp(10px,2.7vw,15px); margin-top:4px; max-width:56%; line-height:1.25; }
+        .em-inspiration-copy button { border:0; border-radius:20px; padding:5px 10px; margin-top:7px; background:#fffaf3; color:#48362a; font-size:clamp(10px,2.5vw,13px); font-weight:600; cursor:pointer; }
+        .em-inspiration-controls { position:absolute; bottom:3px; left:0; right:0; display:flex; align-items:center; justify-content:center; gap:3px; }
+        .em-inspiration-controls button { border:0; background:transparent; padding:5px; cursor:pointer; color:#382c25; font-size:11px; }
+        .em-inspiration-controls button span { display:block; width:5px; height:5px; border-radius:10px; background:#8d7764; }
+        .em-inspiration-controls button[aria-current=true] span { width:14px; background:#48362a; }
+        @media(max-width:600px) { .em-inspiration { margin-inline:12px; } }
+        @media(prefers-reduced-motion:reduce) { .em-inspiration-slide { transition:none; } }
+      `}</style>
+      <div onTouchStart={e => {start.current=e.touches[0].clientX; swiped.current=false; setPaused(true);}} onTouchEnd={e => {if(start.current===null)return; const dx=e.changedTouches[0].clientX-start.current; start.current=null; if(Math.abs(dx)>35){swiped.current=true;move(dx<0?1:-1);}}}>
+        {inspirationSlides.map(([title, subtitle, photo, color], i) => (
+          <div key={title} className={"em-inspiration-slide"+(i===index?" is-active":"")} aria-hidden={i!==index} style={{background:color}}>
+            <img className="em-inspiration-photo" alt="" src={`https://images.unsplash.com/${photo}?auto=format&fit=crop&w=900&q=75`} />
+            <div className="em-inspiration-copy" style={{background:`linear-gradient(90deg,${color} 28%,${color} 39%,transparent 78%)`}}>
+              <strong>{title}</strong><small>{subtitle}</small>
+              <button type="button" tabIndex={i===index?0:-1} onClick={() => {if(!swiped.current) onChoose(title,subtitle); swiped.current=false;}}>Tạo hành trình →</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="em-inspiration-controls">
+        {inspirationSlides.map(([title],i)=><button key={title} type="button" aria-label={title} aria-current={i===index} onClick={()=>{setPaused(true);setIndex(i);}}><span/></button>)}
+        <button type="button" aria-label={paused?"Tiếp tục tự chuyển":"Dừng tự chuyển"} onClick={()=>setPaused(p=>!p)}>{paused?"▶":"Ⅱ"}</button>
+      </div>
+    </section>
+  );
+}
+
 import { supabase } from "../../supabase";
 import HouseholdSpace from "./HouseholdSpace/HouseholdSpace";
 import FamilyPost from "./HouseholdSpace/FamilyPost";
@@ -641,6 +702,12 @@ if (ENABLE_FAMILY_FEATURES && openedHousehold) {
 </div>
       </header>
       {mainTab === "home" && <>
+      <InspirationCarousel onChoose={(title, description) => {
+        setNewJourneyTitle(title);
+        setNewJourneyDescription(description);
+        setShowCreateJourney(true);
+        setMainTab("journeys");
+      }} />
       {ENABLE_FAMILY_FEATURES && (<section className="family-card">
   <div className="family-card-overlay">
     <div className="family-card-top">
