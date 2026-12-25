@@ -807,12 +807,12 @@ async function loadFiles(folder) {
       className={screen === "dashboard" ? "em-dashboard-shell" : undefined}
       style={{
         minHeight: screen === "dashboard" ? undefined : "100vh",
-        background: screen === "dashboard" ? "#fffdfb" : "#f4f6fa",
+        background: ["dashboard", "memory"].includes(screen) ? "#fffdfb" : "#f4f6fa",
         display: "flex",
         justifyContent: "center",
-        alignItems: screen === "dashboard" ? "stretch" : "center",
+        alignItems: ["dashboard", "memory"].includes(screen) ? "stretch" : "center",
         fontFamily: "Arial, sans-serif",
-        padding: screen === "dashboard" ? 0 : "max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))",
+        padding: ["dashboard", "memory"].includes(screen) ? 0 : "max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))",
       }}
     >
       {screen === "home" && (
@@ -1018,33 +1018,11 @@ setJourneyMoments={(updater) => {
   />
 )}
       {screen === "memory" && (
-        <div
-  style={{
-    ...cardStyle,
-    width: "calc(100vw - 32px)",
-    maxWidth: "1400px",
-  }}
->
-          <div style={{ position: "relative" }}>
-  <button
-    type="button"
-    onClick={() => setScreen("dashboard")}
-    style={{
-      position: "absolute",
-      left: "0",
-      top: "50%",
-      transform: "translateY(-50%)",
-      border: "none",
-      background: "transparent",
-      cursor: "pointer",
-      fontSize: "16px",
-    }}
-  >
-    ← Trang chủ
-  </button>
-
-  <h2>Kho ký ức của bạn</h2>
-</div>
+        <div style={{ width: "100%", minWidth: 0, minHeight: "100dvh", boxSizing: "border-box", background: "#fffdfb", padding: "env(safe-area-inset-top) 0 env(safe-area-inset-bottom)" }}>
+          <div style={{display:"grid", gridTemplateColumns:"44px minmax(0, 1fr) 44px", alignItems:"center", padding:"12px 8px", borderBottom:"1px solid #f3e4e8"}}>
+            <button type="button" aria-label="Về trang chủ" onClick={() => setScreen("dashboard")} style={{border:0, background:"transparent", color:"#e94269", fontSize:26, minHeight:44, cursor:"pointer"}}>←</button>
+            <h2 style={{margin:0, fontSize:"clamp(17px, 4.8vw, 23px)", textAlign:"center", lineHeight:1.3}}>Kho ký ức của bạn</h2>
+          </div>
           {uploadStatus && (
   <div
     style={{
@@ -1091,7 +1069,7 @@ setJourneyMoments={(updater) => {
             uploadStatus.progress ?? 100
           }%`,
           height: "100%",
-          background: "#5b6cff",
+          background: "#e94269",
           transition: "0.3s",
         }}
       />
@@ -1115,7 +1093,7 @@ setJourneyMoments={(updater) => {
     display: "flex",
     justifyContent: "center",
     gap: "8px",
-    marginTop: "18px",
+    marginTop: "12px",
     marginBottom: "4px",
   }}
 >
@@ -1132,7 +1110,7 @@ setJourneyMoments={(updater) => {
       cursor: "pointer",
       fontWeight: 600,
       background:
-        mediaFilter === "all" ? "#5b5cff" : "#ececf3",
+        mediaFilter === "all" ? "#e94269" : "#f8edf0",
       color:
         mediaFilter === "all" ? "white" : "#444",
     }}
@@ -1153,7 +1131,7 @@ setJourneyMoments={(updater) => {
       cursor: "pointer",
       fontWeight: 600,
       background:
-        mediaFilter === "image" ? "#5b5cff" : "#ececf3",
+        mediaFilter === "image" ? "#e94269" : "#f8edf0",
       color:
         mediaFilter === "image" ? "white" : "#444",
     }}
@@ -1174,7 +1152,7 @@ setJourneyMoments={(updater) => {
       cursor: "pointer",
       fontWeight: 600,
       background:
-        mediaFilter === "video" ? "#5b5cff" : "#ececf3",
+        mediaFilter === "video" ? "#e94269" : "#f8edf0",
       color:
         mediaFilter === "video" ? "white" : "#444",
     }}
@@ -1182,24 +1160,20 @@ setJourneyMoments={(updater) => {
     Video
   </button>
 </div>
-          <label
-            style={{
-              ...buttonStyle,
-              display: "inline-block",
-            }}
-          >
+          <button type="button" disabled={isUploading} onClick={() => { if (!fileInputRef.current) return; fileInputRef.current.accept = "image/*,video/*"; fileInputRef.current.click(); }} style={{ ...buttonStyle, background:"#e94269", display:"block", margin:"12px auto", padding:"10px 18px", fontSize:14 }}>
             {isUploading
            ? "⏳ ĐANG XỬ LÝ..."
-           : "+ TẢI ẢNH HOẶC VIDEO"}
+           : "+ Thêm ảnh hoặc video"}
             
-          </label>
+          </button>
 
           <div
   style={{
     display: "grid",
-    gridTemplateColumns: "repeat(4, 1fr)",
-    gap: "4px",
-    marginTop: "30px",
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    gap: "3px",
+    padding: "0 3px",
+    marginTop: "12px",
   }}
 >
             {filteredMediaFiles.map((file, index) => (
@@ -1216,6 +1190,7 @@ setJourneyMoments={(updater) => {
   setSelectedImageIndex(mediaIndex);
 }}
                     style={{
+  display: "block",
   width: "100%",
   aspectRatio: "1 / 1",
   height: "auto",
