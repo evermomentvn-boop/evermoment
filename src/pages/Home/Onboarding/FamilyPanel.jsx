@@ -1,3 +1,4 @@
+import LatestPhoto from "./LatestPhoto";
 import { useState } from "react";
 import { supabase } from "../../../supabase";
 
@@ -26,8 +27,9 @@ export default function FamilyPanel({user,house,joined,onEntry,onOpen,onPhoto}) 
     } finally {setBusy(false);}
   }
   return <section className="ew-panel" aria-label="Gia đình của tôi">
+    <LatestPhoto homes={[house,...joined.map(j=>j.households)].filter(Boolean)} onOpen={onOpen}/>
     {house && <>
-      <button className="ew-primary" onClick={()=>onOpen(house)}>⌂　{house.name}　›</button>
+      <button className="ew-primary" onClick={()=>onOpen(house)}>Chia sẻ ảnh với {house.name}　›</button>
       <button onClick={onPhoto}>Thêm ảnh vào kho riêng</button>
       <button disabled={busy} onClick={()=>user.is_anonymous?setConfirmLink(true):act(false)}>Mời người thân</button>
     </>}

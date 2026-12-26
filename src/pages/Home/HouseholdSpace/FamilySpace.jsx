@@ -3,13 +3,13 @@ import { supabase } from "../../../supabase";
 import FamilyPost from "./FamilyPost";
 
 const SECTIONS = [
-  ["messages", "💌 Góc yêu thương", "Những lời nhắn mới nhất của gia đình"],
+  ["messages", "Khoảnh khắc gia đình", "Những lời nhắn mới nhất của gia đình"],
   ["dates", "🎂 Ngày đặc biệt", "Sinh nhật và những dịp đáng nhớ"],
   ["stories", "📖 Chuyện nhà mình", "Những câu chuyện lưu giữ theo thời gian"],
 ];
 
 export default function FamilySpace({ household, userId }) {
-  const [section, setSection] = useState("overview");
+  const [section, setSection] = useState("messages");
   const [posts, setPosts] = useState([]);
   const [authorNames, setAuthorNames] = useState({});
   const [loading, setLoading] = useState(true);
@@ -30,7 +30,7 @@ export default function FamilySpace({ household, userId }) {
     if (!household?.id) return;
     setLoading(true);
     const { data, error: loadError } = await supabase.from("household_family_posts")
-      .select("id,author_id,kind,body,event_date,photo_url,created_at")
+      .select("id,household_id,author_id,kind,body,event_date,photo_url,created_at")
       .eq("household_id", household.id)
       .order("created_at", { ascending: false });
     if (loadError) setError("Chưa tải được nội dung Gia đình. Hãy kiểm tra migration Supabase: " + loadError.message);
@@ -61,7 +61,7 @@ export default function FamilySpace({ household, userId }) {
       storagePath = `household-family/${household.id}/${userId}/${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await supabase.storage.from("memories").upload(storagePath, photo, { contentType: photo.type, upsert: false });
       if (uploadError) { setError("Không tải được ảnh: " + uploadError.message); setBusy(false); return; }
-      photoUrl = supabase.storage.from("memories").getPublicUrl(storagePath).data.publicUrl;
+      photoUrl = storagePath;
     }
     const { error: saveError } = await supabase.from("household_family_posts").insert({
       household_id: household.id,
@@ -74,7 +74,7 @@ export default function FamilySpace({ household, userId }) {
     if (saveError) {
       if (storagePath) await supabase.storage.from("memories").remove([storagePath]);
       setError("Không thể lưu: " + saveError.message);
-    } else { setText(""); setPhoto(null); setEventDate(""); await loadPosts(); }
+    } else { event.target.reset(); setText(""); setPhoto(null); setEventDate(""); await loadPosts(); }
     setBusy(false);
   }
 
@@ -117,7 +117,7 @@ export default function FamilySpace({ household, userId }) {
             </label>
             {photoPreview && <div className="hs-family-photo-preview"><img src={photoPreview} alt="Xem trước ảnh đính kèm" /><button type="button" onClick={() => setPhoto(null)}>Bỏ ảnh</button></div>}
             {section === "dates" && <label>Ngày kỷ niệm <input type="date" required value={eventDate} onChange={event => setEventDate(event.target.value)} /></label>}
-            <button type="submit" disabled={busy || (!text.trim() && !photo) || (section === "dates" && !eventDate)}>{busy ? "Đang lưu..." : "Đăng vào Nhà"}</button>
+            <button type="submit" disabled={!userId || busy || (!text.trim() && !photo) || (section === "dates" && !eventDate)}>{busy ? "Đang lưu..." : "Đăng vào Nhà"}</button>
           </form>
           {loading ? <p>Đang tải...</p> : filtered.length === 0 ? <p>Chưa có nội dung nào trong mục này.</p> : (
             <div className="hs-family-feed">{filtered.map(post => (
@@ -130,3 +130,4 @@ export default function FamilySpace({ household, userId }) {
     </section>
   );
 }
+

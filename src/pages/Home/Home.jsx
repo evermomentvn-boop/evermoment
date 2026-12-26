@@ -241,7 +241,7 @@ const [newHouseholdName, setNewHouseholdName] = useState("");
 const [joinedHouseholds, setJoinedHouseholds] = useState([]);
 const [householdRefreshKey, setHouseholdRefreshKey] = useState(0);
 const [openedHousehold, setOpenedHousehold] = useState(initialOpenedHousehold);
-const [openedHouseholdTab, setOpenedHouseholdTab] = useState("home");
+const [openedHouseholdTab, setOpenedHouseholdTab] = useState(initialOpenedHousehold ? "family" : "home");
 const [familyActivities, setFamilyActivities] = useState([]);
 const [familyActivityError, setFamilyActivityError] = useState("");
 const [showAllFamilyPosts, setShowAllFamilyPosts] = useState(false);
@@ -353,7 +353,19 @@ async function removeHouseMember(member) {
 const [currentUser, setCurrentUser] = useState(null);
 const profileUser = authUser || currentUser;
 const avatarPath = ownAvatarPath(profileUser);
-const avatarUrl = avatarPath ? supabase.storage.from("memories").getPublicUrl(avatarPath).data.publicUrl : null;
+const [avatar,setAvatar] = useState(null);
+const avatarUrl = avatarPath && avatar?.path===avatarPath ? avatar.url : null;
+useEffect(()=>{
+  if(!avatarPath) return;
+  let active=true;
+  let url;
+  supabase.storage.from("memories").download(avatarPath).then(({data,error})=>{
+    if(!active || error || !data) return;
+    url=URL.createObjectURL(data);
+    setAvatar({path:avatarPath,url});
+  });
+  return ()=>{active=false;if(url) URL.revokeObjectURL(url);};
+},[avatarPath]);
 const avatarInitial = (profileUser?.email || "E").charAt(0).toUpperCase();
 const avatarDialogRef = useRef(null);
 const avatarInputRef = useRef(null);
@@ -704,7 +716,7 @@ if (authUser && openedHousehold) {
 </div>
       </header>
       {mainTab === "home" && <>
-      {authUser && <FamilyPanel user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={setOpenedHousehold} onPhoto={onPickImage}/>}
+      {authUser && <FamilyPanel user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={h=>{setOpenedHouseholdTab("family");setOpenedHousehold(h);}} onPhoto={onPickImage}/>}
       <InspirationCarousel onChoose={(title, description) => {
         setNewJourneyTitle(title);
         setNewJourneyDescription(description);

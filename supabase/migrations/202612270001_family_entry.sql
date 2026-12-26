@@ -78,4 +78,64 @@ begin
 end $$;
 revoke all on function public.em_family_entry(text,text,text,text,uuid) from public;
 grant execute on function public.em_family_entry(text,text,text,text,uuid) to anon, authenticated;
+
+-- One transaction for the existing EverMoment schema. No files or accounts are deleted.
+do $$
+begin
+  if not exists(select 1 from storage.buckets where id='memories' and public=false)
+    then raise exception 'Make memories private before continuing'; end if;
+end $$;
+
+-- Keep the authenticated customer's own record available to the Google login flow.
+revoke select on public.customers from public,anon,authenticated;
+grant select(id,created_at,customer_code,customer_name,folder_name,auth_user_id)
+  on public.customers to authenticated;
+alter table public.customers enable row level security;
+create policy em_self_customer on public.customers as restrictive
+  for select to anon,authenticated using (auth_user_id::text=(select auth.uid())::text);
+create policy em_read_customer on public.customers for select to authenticated
+  using (auth_user_id::text=(select auth.uid())::text);
+
+-- A client must never choose another user's folder when creating a customer.
+create policy em_own_folder on public.customers as restrictive for insert to authenticated
+  with check (auth_user_id::text=auth.uid()::text and folder_name=auth.uid()::text);
+
+-- Restrict the existing permissive storage policies. Match the family path and membership.
+create function public.em_in_house(home_key text) returns boolean
+language sql stable security definer set search_path='' as $$
+  select exists (
+    select 1 from public.households h where h.id::text=home_key and
+    (h.created_by=auth.uid() or exists (
+      select 1 from public.household_members m where m.household_id=h.id and m.user_id=auth.uid()
+    ))
+  )
+$$;
+revoke all on function public.em_in_house(text) from public;
+grant execute on function public.em_in_house(text) to authenticated;
+
+create policy em_block_visitors on storage.objects as restrictive for all to anon
+  using (bucket_id <> 'memories') with check (bucket_id <> 'memories');
+create policy em_read_files on storage.objects as restrictive for select to authenticated
+  using (bucket_id <> 'memories' or
+    case when split_part(name,'/',1)='household-family'
+      then public.em_in_house(split_part(name,'/',2))
+      else owner_id=auth.uid()::text end);
+create policy em_add_files on storage.objects as restrictive for insert to authenticated
+  with check (bucket_id <> 'memories' or
+    (owner_id=auth.uid()::text and (
+      split_part(name,'/',1)=auth.uid()::text or
+      exists(select 1 from public.customers c where c.auth_user_id::text=auth.uid()::text
+        and split_part(name,'/',1) in (c.folder_name,c.id::text)
+        and split_part(name,'/',1)<>'household-family') or
+      (split_part(name,'/',1)='household-family' and split_part(name,'/',3)=auth.uid()::text
+        and public.em_in_house(split_part(name,'/',2)))
+    )));
+create policy em_delete_files on storage.objects as restrictive for delete to authenticated
+  using (bucket_id <> 'memories' or owner_id=auth.uid()::text);
+create policy em_no_move on storage.objects as restrictive for update to authenticated
+  using (bucket_id <> 'memories') with check (bucket_id <> 'memories');
+
+-- Supersede the optional temporary lock only after the permanent restrictions exist.
+drop policy if exists em_temporary_storage_lock on storage.objects;
 commit;
+select 'EverMoment - OK' as result;

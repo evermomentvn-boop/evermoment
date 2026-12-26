@@ -1,3 +1,4 @@
+import FamilyPhoto from "./FamilyPhoto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../../supabase";
 
@@ -77,13 +78,13 @@ export default function FamilyPost({ post, userId, authorName, onInteraction, co
       </div>
       {compact && !fullPost ? (
         <button type="button" className="hs-family-preview" onClick={() => setFullPost(true)}>
-          {post.photo_url && <img src={post.photo_url} alt="" loading="lazy" />}
+          {post.photo_url && <FamilyPhoto post={post}/>}
           <span><strong>{post.body}</strong><small>Chạm để xem bài viết và tương tác ›</small></span>
         </button>
       ) : <>
       {compact && <button type="button" className="hs-family-collapse" aria-label="Thu gọn bài viết" title="Thu gọn" onClick={() => { setFullPost(false); setExpanded(false); setShowReactions(false); }}>⌃</button>}
       <p className="hs-family-post-body">{post.body}</p>
-      {post.photo_url && <img className="hs-family-post-photo" src={post.photo_url} alt="Ảnh bài đăng" loading="lazy" />}
+      {post.photo_url && <FamilyPhoto post={post} className="hs-family-post-photo"/>}
       {post.event_date && <small>📅 {new Date(post.event_date + "T12:00:00").toLocaleDateString("vi-VN")}</small>}
       <div className="hs-family-reaction-summary">
         {counts.map(([emoji, count]) => <span key={emoji}>{emoji} {count}</span>)}
@@ -125,3 +126,4 @@ export default function FamilyPost({ post, userId, authorName, onInteraction, co
     </article>
   );
 }
+

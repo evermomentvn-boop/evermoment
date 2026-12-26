@@ -380,6 +380,8 @@ useEffect(() => {
 useEffect(() => {
   if ((screen === "memory" || screen === "dashboard") && folderName) {
     loadFiles(folderName);
+    const refresh = setInterval(()=>loadFiles(folderName), 45*60*1000);
+    return ()=>clearInterval(refresh);
   }
 }, [screen, folderName]);
 
@@ -703,9 +705,9 @@ async function uploadFiles(event) {
           }
         );
 
-        setFiles((current) => [
-          ...current,
-          { ...uploadedFile, size: file.size },
+        const {data: view} = await supabase.storage.from("memories").createSignedUrl(uploadedFile.path,3600);
+        if (view?.signedUrl) setFiles(current=>[
+          ...current, { ...uploadedFile, size:file.size, url:view.signedUrl, thumbnail:null }
         ]);
         successful += 1;
       } catch (error) {
@@ -777,6 +779,13 @@ async function loadFiles(folder) {
   const validItems = data.filter((item) => item.id);
   const allNames = new Set(validItems.map((item) => item.name));
 
+  const signed = new Map();
+  if (validItems.length) {
+    const paths = validItems.map(item => folder + "/" + item.name);
+    const response = await supabase.storage.from("memories").createSignedUrls(paths,3600);
+    if (response.error) { setFiles([]); return; }
+    for (const row of response.data || []) if (row.signedUrl) signed.set(row.path,row.signedUrl);
+  }
   const loadedFiles = validItems
     // Không hiện thumbnail thành một ô riêng
     .filter(
@@ -787,9 +796,6 @@ async function loadFiles(folder) {
     .map((item) => {
       const path = `${folder}/${item.name}`;
 
-      const { data: urlData } = supabase.storage
-        .from("memories")
-        .getPublicUrl(path);
 
       const type = item.metadata?.mimetype || "";
       let thumbnail = null;
@@ -808,25 +814,21 @@ async function loadFiles(folder) {
       }
 
       if (matchingThumbName) {
-        const { data: thumbUrlData } = supabase.storage
-          .from("memories")
-          .getPublicUrl(`${folder}/${matchingThumbName}`);
-
-        thumbnail = thumbUrlData.publicUrl;
+        thumbnail = signed.get(folder + "/" + matchingThumbName) || null;
       }
 
       return {
         name: item.name,
         size: Number(item.metadata?.size) || 0,
         type,
-        url: urlData.publicUrl,
+        url: signed.get(path),
         thumbnail,
         path,
         created_at: item.created_at,
       };
     });
 
-  setFiles(loadedFiles);
+  setFiles(loadedFiles.filter(file=>file.url));
 }
   const cardStyle = {
     background: "white",
