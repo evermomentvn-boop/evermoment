@@ -8,7 +8,34 @@ import Journey from "./pages/Home/Journey/Journey";
 import Onboarding from "./pages/Home/Onboarding/Onboarding";
 function App() {
   const [showPassword, setShowPassword] = useState(false);
-  const [screen, setScreen] = useState("onboarding");
+  const [screen, setScreen] = useState("boot");
+  const [entry, setEntry] = useState("welcome");
+  const [invite, setInvite] = useState(() => new URLSearchParams(location.search).get("invite") || "");
+  const entryActive = useRef(false);
+  const openAccount = useRef(null);
+  const accountId = useRef(null);
+  function clearInvite() {
+    const url = new URL(location.href);
+    url.searchParams.delete("invite");
+    history.replaceState(null,"",url);
+    setInvite("");
+  }
+  function startEntry(next) {
+    setEntry(next);
+    setScreen("onboarding");
+  }
+  async function finishEntry(house, next) {
+    const {data,error} = await supabase.auth.getSession();
+    if (error) throw error;
+    const user = data.session?.user;
+    if ((!user && (house || authUser)) || (authUser && user?.id !== authUser.id)) return location.reload();
+    clearInvite();
+    entryActive.current=false;
+    if (!user) return startEntry(next || "welcome");
+    setReturnHousehold(house);
+    setDashboardTab("home");
+    await openAccount.current(user);
+  }
   const [dashboardTab, setDashboardTab] = useState("home");
   const [authUser, setAuthUser] = useState(null);
   const [password, setPassword] = useState("");
@@ -52,6 +79,9 @@ function App() {
 
   const [journeys, setJourneys] = useState({});
 const createJourney = async (title, description) => {
+  if (authUser?.is_anonymous && Object.keys(journeys).length) {
+    alert("Hãy liên kết Google trên trang chủ để tạo thêm hành trình."); return;
+  }
   const customerId = localStorage.getItem("customerId");
 
   if (!customerId) {
@@ -252,8 +282,6 @@ useEffect(() => {
     const code = codeFromUrl.trim().toUpperCase();
     setCustomerCode(code);
     checkWarehouse(code);
-    } else {
-  setScreen("login");
   }
 }, []);
 useEffect(() => {
@@ -270,7 +298,7 @@ useEffect(() => {
 
   if (error) {
     console.error("Không tìm được kho của tài khoản Google:", error);
-    return;
+    setScreen("retry"); return;
   }
 
   if (!customer) {
@@ -288,7 +316,7 @@ useEffect(() => {
     .single();
 
   if (createError) {
-    console.error("Không thể tạo kho cho tài khoản mới:", createError);
+    setScreen("retry");
     return;
   }
 
@@ -309,27 +337,45 @@ useEffect(() => {
 
   setScreen("dashboard");
 }
-  supabase.auth.getSession().then(({ data: { session } }) => {
-    const user = session?.user ?? null;
-
-
+  let live = true;
+  const hasCode = new URLSearchParams(location.search).has("code");
+  function restore(user) {
+    if (!live || entryActive.current) return;
+    if (!user) {
+      if (!hasCode) startEntry(invite ? "code" : "welcome");
+      return;
+    }
+    if (accountId.current === user.id) return;
+    if (accountId.current) return location.reload();
+    accountId.current = user.id;
     setAuthUser(user);
-  });
-
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => {
-    const user = session?.user ?? null;
+    if (invite) startEntry("code");
+    else openAccount.current(user);
+  }
+  openAccount.current = async user => {
     setAuthUser(user);
-
-    if (user && _event !== "USER_UPDATED") {
-  routeAuthenticatedUser(user);
-}
-  });
-
-  return () => {
-    subscription.unsubscribe();
+    accountId.current = user.id;
+    setScreen("boot");
+    try { await routeAuthenticatedUser(user); }
+    catch { setScreen("retry"); }
   };
+  const {data:{subscription}} = supabase.auth.onAuthStateChange((event,session)=>{
+    if (!live || entryActive.current || event==="INITIAL_SESSION") return;
+    if (event==="SIGNED_OUT") {
+      localStorage.removeItem("customerId");
+      localStorage.removeItem("folderName");
+      location.reload();
+    } else if (session?.user) {
+      if (accountId.current===session.user.id) setAuthUser(session.user);
+      else setTimeout(()=>restore(session.user),0);
+    }
+  });
+  supabase.auth.getSession().then(({data,error})=>{
+    if (!live || accountId.current || entryActive.current) return;
+    if (error) setScreen("retry");
+    else restore(data.session?.user);
+  }).catch(()=>{if(live) setScreen("retry");});
+  return () => {live=false;subscription.unsubscribe();};
 }, []);
 useEffect(() => {
   if ((screen === "memory" || screen === "dashboard") && folderName) {
@@ -345,6 +391,7 @@ useEffect(() => {
     .maybeSingle();
 
   if (error || !customer) {
+    setScreen("login");
     alert("Không tìm thấy mã kho.");
     return;
   }
@@ -372,6 +419,7 @@ useEffect(() => {
     .maybeSingle();
 
   if (error || !customer) {
+    setScreen("login");
     alert("Không tìm thấy mã kho.");
     return;
   }
@@ -471,6 +519,7 @@ async function loginWithGoogle() {
   }
 }
 async function logoutGoogle() {
+  if (authUser?.is_anonymous && !confirm("Bạn chưa liên kết Google. Đăng xuất có thể khiến bạn mất quyền truy cập ảnh và Nhà này. Vẫn đăng xuất?")) return;
   const { error } = await supabase.auth.signOut();
 
   if (error) {
@@ -614,6 +663,12 @@ async function loadJourneyMoments(customerId) {
 async function uploadFiles(event) {
   const selectedFiles = Array.from(event.target.files || []);
 
+  if (selectedFiles.length && authUser?.is_anonymous && (selectedFiles.some(file=>!file.type.startsWith("image/")) ||
+      files.length+selectedFiles.length>10 || [...files,...selectedFiles].reduce((n,f)=>n+(Number(f.size)||0),0)>30000000)) {
+    alert("Hãy liên kết Google trên trang chủ để tải video hoặc lưu hơn 10 ảnh hay 30 MB.");
+    event.target.value="";
+    return false;
+  }
   if (selectedFiles.length === 0) {
     return;
   }
@@ -650,7 +705,7 @@ async function uploadFiles(event) {
 
         setFiles((current) => [
           ...current,
-          uploadedFile,
+          { ...uploadedFile, size: file.size },
         ]);
         successful += 1;
       } catch (error) {
@@ -762,6 +817,7 @@ async function loadFiles(folder) {
 
       return {
         name: item.name,
+        size: Number(item.metadata?.size) || 0,
         type,
         url: urlData.publicUrl,
         thumbnail,
@@ -802,6 +858,14 @@ async function loadFiles(folder) {
     cursor: "pointer",
   };
 
+  if (screen==="boot" || screen==="retry") return <main className="ew-page"><div className="ew-body">
+    <h1>♡ EverMoment</h1>
+    {screen==="boot" ? <p>Đang mở EverMoment…</p> : <><p>Chưa mở được kho của bạn. Hãy kiểm tra kết nối.</p><button className="ew-primary" onClick={()=>location.reload()}>Thử lại</button></>}
+  </div></main>;
+  if (screen==="onboarding" || screen==="login") return <Onboarding key={entry+screen}
+    user={authUser} start={screen==="login"?"login":entry} invite={invite}
+    onAuthStart={()=>{entryActive.current=true;}} onGuest={setAuthUser} onFinish={finishEntry}
+    onCancel={next=>finishEntry(null,next).catch(()=>setScreen("retry"))} onGoogle={loginWithGoogle}/>;
   return (
     <main
       className={screen === "dashboard" ? "em-dashboard-shell" : undefined}
@@ -902,21 +966,7 @@ async function loadFiles(folder) {
         </div>
       )}
 
-      {screen === "login" && (
-        <div style={cardStyle}>
-          <h1 style={{ marginBottom: "8px" }}>EverMoment</h1>
-          <p style={{ color: "#666", marginBottom: "24px" }}>
-            Lưu giữ những khoảnh khắc quý giá nhất.
-          </p>
-          <button
-            type="button"
-            onClick={loginWithGoogle}
-            style={buttonStyle}
-          >
-            G&nbsp;&nbsp; Tiếp tục với Google
-          </button>
-        </div>
-      )}
+
       <input
   ref={fileInputRef}
   type="file"
@@ -926,15 +976,11 @@ async function loadFiles(folder) {
   disabled={isUploading}
   style={{ display: "none" }}
 />
-{screen === "onboarding" && (
-  <Onboarding
-    user={authUser}
-    onComplete={() => setScreen("dashboard")}
-  />
-)}
+
 
       {screen === "dashboard" && (
   <Home
+  onEntry={startEntry}
   mainTab={dashboardTab}
   onMainTabChange={setDashboardTab}
   customerId={localStorage.getItem("customerId")}

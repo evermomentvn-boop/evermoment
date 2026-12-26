@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import "./Home.css";
+import FamilyPanel from "./Onboarding/FamilyPanel";
 
 const inspirationSlides = [
   ["Con lớn lên từng ngày", "Lưu lại những năm tháng con còn bé", "/banners/childhood.webp.jfif", "#f8e8d5"],
@@ -105,6 +106,7 @@ async function prepareAvatar(file) {
 
 
 export default function Home({
+  onEntry,
   onOpenSharedJourney,
   mainTab: requestedTab = "home",
   onMainTabChange,
@@ -512,7 +514,7 @@ useEffect(() => {
 
     if (!user) return;
 setCurrentUser(user);
-    if (!ENABLE_FAMILY_FEATURES) return;
+    if (!authUser?.id || user.id !== authUser.id) return;
     // The house owner is recorded in households.created_by. Do not assume
     // there is also a separate owner row in household_members.
     const { data: house, error: houseError } = await supabase
@@ -563,7 +565,7 @@ if (joinedError) {
     }
   }
 }
-    if (!house) { setHouseholdMembers([]); return; }
+    if (!ENABLE_FAMILY_FEATURES || !house) { setHouseholdMembers([]); return; }
     const { data: members, error: membersError } = await supabase
   .from("household_members")
   .select("user_id, role")
@@ -621,7 +623,7 @@ if (!user) {
   console.log("INVITE CREATED:", data);
   alert(`Mã mời: ${data.invite_code}`);
 }
-if (ENABLE_FAMILY_FEATURES && openedHousehold) {
+if (authUser && openedHousehold) {
   return (
     <HouseholdSpace
       household={openedHousehold}
@@ -702,6 +704,7 @@ if (ENABLE_FAMILY_FEATURES && openedHousehold) {
 </div>
       </header>
       {mainTab === "home" && <>
+      {authUser && <FamilyPanel user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={setOpenedHousehold} onPhoto={onPickImage}/>}
       <InspirationCarousel onChoose={(title, description) => {
         setNewJourneyTitle(title);
         setNewJourneyDescription(description);
