@@ -131,7 +131,9 @@ onDeleteJourney,
 onUpdateJourney,
 }) {
   const [showAccountMenu, setShowAccountMenu] = useState(false);
-  const mainTab = !ENABLE_FAMILY_FEATURES && requestedTab === "notifications" ? "home" : requestedTab;
+  const mainTab = requestedTab;
+  const [unreadCount,setUnreadCount] = useState(0);
+  const [compose,setCompose] = useState(false);
   const previousTab = useRef(mainTab);
   useLayoutEffect(() => {
     if (previousTab.current !== mainTab) {
@@ -241,7 +243,7 @@ const [isRenamingHousehold, setIsRenamingHousehold] = useState(false);
 const [newHouseholdName, setNewHouseholdName] = useState("");
 const [joinedHouseholds, setJoinedHouseholds] = useState([]);
 const [householdRefreshKey, setHouseholdRefreshKey] = useState(0);
-const [openedHousehold, setOpenedHousehold] = useState(initialOpenedHousehold);
+const [openedHousehold, setOpenedHousehold] = useState(null);
 const [openedHouseholdTab, setOpenedHouseholdTab] = useState(initialOpenedHousehold ? "family" : "home");
 const [familyActivities, setFamilyActivities] = useState([]);
 const [familyActivityError, setFamilyActivityError] = useState("");
@@ -545,7 +547,7 @@ setCurrentUser(user);
     }
 
     setHousehold(house || null);
-    setHouseState("ready");
+
     // Lấy danh sách tất cả Nhà mà tài khoản đã tham gia
 // Fetch memberships and houses separately: no unverified FK relationship needed.
 const { data: joinedMemberships, error: joinedError } = await supabase
@@ -555,8 +557,9 @@ const { data: joinedMemberships, error: joinedError } = await supabase
   .eq("role", "member");
 
 if (joinedError) {
-  console.error("Load joined households error:", joinedError);
+  setHouseState("error");
   setJoinedHouseholds([]);
+  return;
 } else {
   const ids = [...new Set((joinedMemberships || [])
     .map(row => row.household_id)
@@ -569,8 +572,9 @@ if (joinedError) {
       .select("id, name, created_by")
       .in("id", ids);
     if (housesError) {
-      console.error("Load joined house details error:", housesError);
+      setHouseState("error");
       setJoinedHouseholds([]);
+      return;
     } else {
       const byId = new Map((houses || []).map(h => [h.id, h]));
       setJoinedHouseholds(ids.filter(id => byId.has(id)).map(id => ({
@@ -581,6 +585,7 @@ if (joinedError) {
     }
   }
 }
+    setHouseState("ready");
     if (!ENABLE_FAMILY_FEATURES || !house) { setHouseholdMembers([]); return; }
     const { data: members, error: membersError } = await supabase
   .from("household_members")
@@ -656,8 +661,9 @@ if (authUser && openedHousehold) {
         <div className="brand em-refined-brand"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 19a4 4 0 0 1-1-7.9A7 7 0 0 1 18.5 10 4.5 4.5 0 0 1 18 19H6Z"/><path d="M10 19v-2h4v2"/></svg><span>EverMoment</span></div>
 
         <div className="header-actions">
-  {ENABLE_FAMILY_FEATURES && (<button className="icon-button" aria-label="Thông báo" type="button" onClick={() => setMainTab("notifications")}>
+  {authUser && (<button className="icon-button fm-bell" aria-label={"Thông báo, "+unreadCount+" chưa đọc"} type="button" onClick={() => setMainTab("notifications")}>
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+    {unreadCount>0 && <b>{unreadCount>99?"99+":unreadCount}</b>}
   </button>)}
 
   <button
@@ -719,8 +725,9 @@ if (authUser && openedHousehold) {
 )}
 </div>
       </header>
-      {mainTab === "home" && <>
-      {authUser && <FamilyPanel houseState={houseState} retryHouse={()=>setHouseholdRefreshKey(k=>k+1)} linkStatus={linkStatus} customerId={customerId} customerCode={customerCode} onRename={setHousehold} user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={h=>{setOpenedHouseholdTab("family");setOpenedHousehold(h);}} onPhoto={onPickImage}/>}
+      {authUser && <FamilyPanel key={authUser.id} initialId={initialOpenedHousehold?.id} tab={mainTab} setTab={setMainTab} onBadge={setUnreadCount} compose={compose} closeCompose={()=>setCompose(false)} onCamera={onOpenCamera} houseState={houseState} retryHouse={()=>setHouseholdRefreshKey(k=>k+1)} linkStatus={linkStatus} customerId={customerId} customerCode={customerCode} onRename={setHousehold} user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={h=>{setOpenedHouseholdTab("home");setOpenedHousehold(h);}} onPhoto={onPickMedia}/>}
+      {(mainTab==="private" || (!authUser && mainTab==="home")) && <>
+      {authUser && <h1 className="fm-private">Kho riêng <small>Chỉ mình bạn xem</small></h1>}
       <InspirationCarousel onChoose={(title, description) => {
         setNewJourneyTitle(title);
         setNewJourneyDescription(description);
@@ -1010,7 +1017,7 @@ title="Bấm để vào không gian Nhà"
 <section className="journeys">
   <div className="section-heading">
     <h2>Hành trình</h2>
-    <button type="button">Xem tất cả ›</button>
+    <button type="button" onClick={()=>setMainTab("journeys")}>Xem tất cả ›</button>
   </div>
 
   <div className="journey-list">
@@ -1395,30 +1402,19 @@ title="Bấm để vào không gian Nhà"
     {avatarError && <p role="alert" className="em-avatar-error">{avatarError}</p>}
   </div>
 </dialog>
-<nav className={`bottom-nav${ENABLE_FAMILY_FEATURES ? "" : " bottom-nav-personal"}`} aria-label="Điều hướng EverMoment">
-  <button className={`nav-item ${mainTab === "home" ? "active" : ""}`} aria-current={mainTab === "home" ? "page" : undefined} type="button" onClick={() => setMainTab("home")}>
-    <span>⌂</span>
-    <small>Trang chủ</small>
-  </button>
-
-  <button className={`nav-item ${mainTab === "journeys" ? "active" : ""}`} aria-current={mainTab === "journeys" ? "page" : undefined} type="button" onClick={() => setMainTab("journeys")}>
-    <span>▱</span>
-    <small>Hành trình</small>
-  </button>
-
-  <button className="nav-add" type="button" onClick={onOpenCamera} aria-label="Mở camera">
-    +
-  </button>
-
-  {ENABLE_FAMILY_FEATURES && (<button className={`nav-item ${mainTab === "notifications" ? "active" : ""}`} aria-current={mainTab === "notifications" ? "page" : undefined} type="button" onClick={() => setMainTab("notifications")}>
-    <span>♧</span>
-    <small>Thông báo</small>
-  </button>)}
-
-  <button className={`nav-item ${mainTab === "profile" ? "active" : ""}`} aria-current={mainTab === "profile" ? "page" : undefined} type="button" onClick={() => setMainTab("profile")}>
-    <span>♙</span>
-    <small>Cá nhân</small>
-  </button>
+<nav className={"bottom-nav fm-nav"+(!authUser?" bottom-nav-personal":"")} aria-label="Điều hướng EverMoment">
+  {[
+    ["home",authUser?"Nhà":"Trang chủ","M3 10 12 3l9 7v11h-6v-7H9v7H3Z"],
+    ["journeys","Hành trình","M4 4h16v16H4z M8 4v16m4-11h4m-4 4h3"],
+    ["add"],
+    ...(authUser?[["private","Kho riêng","M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"]]:[]),
+    ["profile","Cá nhân","M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"]
+  ].map(([id,label,path])=>id==="add"?
+    <button key={id} className="nav-add" type="button" onClick={authUser?()=>setCompose(true):onOpenCamera} aria-label="Thêm khoảnh khắc">+</button>:
+    <button key={id} className={"nav-item "+(mainTab===id?"active":"")} aria-current={mainTab===id?"page":undefined} type="button" onClick={()=>setMainTab(id)}>
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={path}/></svg>
+      <small>{label}</small>
+    </button>)}
 </nav>
     </main>
   );
