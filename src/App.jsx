@@ -1,3 +1,4 @@
+import {pendingLink, forgetLink, callbackError, linkResult} from "./accountLink.mjs";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "./supabase";
 import GalleryViewer from "./GalleryViewer";
@@ -6,7 +7,9 @@ import Home from "./pages/Home/Home";
 import QuickCamera from "./pages/Home/QuickCamera";
 import Journey from "./pages/Home/Journey/Journey";
 import Onboarding from "./pages/Home/Onboarding/Onboarding";
+const oauthError = callbackError();
 function App() {
+  const [linkStatus,setLinkStatus] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [screen, setScreen] = useState("boot");
   const [entry, setEntry] = useState("welcome");
@@ -278,7 +281,7 @@ useEffect(() => {
   const params = new URLSearchParams(window.location.search);
   const codeFromUrl = params.get("code");
 
-  if (codeFromUrl) {
+  if (codeFromUrl && /^EV[0-9]+$/i.test(codeFromUrl)) {
     const code = codeFromUrl.trim().toUpperCase();
     setCustomerCode(code);
     checkWarehouse(code);
@@ -299,6 +302,23 @@ useEffect(() => {
   if (error) {
     console.error("Không tìm được kho của tài khoản Google:", error);
     setScreen("retry"); return;
+  }
+
+  const pending = pendingLink();
+  if (pending) {
+    if (!customer || pending.userId !== user.id || pending.customerId !== String(customer.id)) {
+      setScreen("mismatch");
+      return;
+    }
+    const checked = await supabase.auth.getUser();
+    if (checked.error || !checked.data.user) { setScreen("retry"); return; }
+    user = checked.data.user;
+    const status = linkResult(pending,user,customer.id,oauthError);
+    if (status === "mismatch") {setScreen("mismatch");return;}
+    setAuthUser(user);
+    setLinkStatus(status);
+    forgetLink();
+    if (oauthError) history.replaceState(null,"",location.pathname);
   }
 
   if (!customer) {
@@ -338,11 +358,12 @@ useEffect(() => {
   setScreen("dashboard");
 }
   let live = true;
-  const hasCode = new URLSearchParams(location.search).has("code");
+  const hasCode = /^EV[0-9]+$/i.test(new URLSearchParams(location.search).get("code") || "");
   function restore(user) {
     if (!live || entryActive.current) return;
     if (!user) {
-      if (!hasCode) startEntry(invite ? "code" : "welcome");
+      if (pendingLink()) { setScreen("mismatch"); return; }
+      if (!hasCode) startEntry(invite ? "code" : oauthError ? "login" : "welcome");
       return;
     }
     if (accountId.current === user.id) return;
@@ -860,12 +881,18 @@ async function loadFiles(folder) {
     cursor: "pointer",
   };
 
+  if (screen==="mismatch") return <main className="ew-page"><div className="ew-body">
+    <h1>Kiểm tra lại tài khoản</h1>
+    <p>Phiên hiện tại không khớp với kho trước khi liên kết. EverMoment đã dừng mở kho. Hãy quay lại đúng trình duyệt và địa chỉ đã dùng khi tạo Nhà.</p>
+    <button className="ew-primary" onClick={()=>location.reload()}>Kiểm tra lại</button>
+    <button onClick={()=>{forgetLink(); location.replace(location.origin);}}>Dừng kiểm tra và về phiên hiện tại</button>
+  </div></main>;
   if (screen==="boot" || screen==="retry") return <main className="ew-page"><div className="ew-body">
     <h1>♡ EverMoment</h1>
     {screen==="boot" ? <p>Đang mở EverMoment…</p> : <><p>Chưa mở được kho của bạn. Hãy kiểm tra kết nối.</p><button className="ew-primary" onClick={()=>location.reload()}>Thử lại</button></>}
   </div></main>;
   if (screen==="onboarding" || screen==="login") return <Onboarding key={entry+screen}
-    user={authUser} start={screen==="login"?"login":entry} invite={invite}
+    loginFailed={Boolean(oauthError)} user={authUser} start={screen==="login"?"login":entry} invite={invite}
     onAuthStart={()=>{entryActive.current=true;}} onGuest={setAuthUser} onFinish={finishEntry}
     onCancel={next=>finishEntry(null,next).catch(()=>setScreen("retry"))} onGoogle={loginWithGoogle}/>;
   return (
@@ -982,7 +1009,7 @@ async function loadFiles(folder) {
 
       {screen === "dashboard" && (
   <Home
-  onEntry={startEntry}
+  linkStatus={linkStatus} onEntry={startEntry}
   mainTab={dashboardTab}
   onMainTabChange={setDashboardTab}
   customerId={localStorage.getItem("customerId")}

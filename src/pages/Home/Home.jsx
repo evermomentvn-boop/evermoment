@@ -106,7 +106,7 @@ async function prepareAvatar(file) {
 
 
 export default function Home({
-  onEntry,
+  linkStatus, onEntry,
   onOpenSharedJourney,
   mainTab: requestedTab = "home",
   onMainTabChange,
@@ -199,6 +199,7 @@ useEffect(() => {
   setShowAccountMenu(false);
 }, [mainTab]);
 const [household, setHousehold] = useState(null);
+const [houseState,setHouseState] = useState("loading");
 const [receivedJourneys, setReceivedJourneys] = useState([]);
 const [receivedError, setReceivedError] = useState("");
 useEffect(() => {
@@ -520,11 +521,12 @@ async function joinCustomerHousehold(inviteCode) {
 }
 useEffect(() => {
   async function loadHousehold() {
+    setHouseState("loading");
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user) return;
+    if (!user) {setHouseState("error"); return;}
 setCurrentUser(user);
     if (!authUser?.id || user.id !== authUser.id) return;
     // The house owner is recorded in households.created_by. Do not assume
@@ -533,15 +535,17 @@ setCurrentUser(user);
       .from("households")
       .select("*")
       .eq("created_by", user.id)
+      .order("created_at").order("id")
       .limit(1)
       .maybeSingle();
 
     if (houseError) {
-      console.error("Load owned household error:", houseError);
+      setHouseState("error");
       return;
     }
 
     setHousehold(house || null);
+    setHouseState("ready");
     // Lấy danh sách tất cả Nhà mà tài khoản đã tham gia
 // Fetch memberships and houses separately: no unverified FK relationship needed.
 const { data: joinedMemberships, error: joinedError } = await supabase
@@ -599,8 +603,8 @@ setHouseholdMembers(visibleMembers.map(member => ({
 console.log("DANH SÁCH THÀNH VIÊN:", members);
   }
 
-  loadHousehold();
-}, [householdRefreshKey]);
+  loadHousehold().catch(()=>setHouseState("error"));
+}, [householdRefreshKey,authUser?.id]);
 async function createHouseholdInvite() {
   if (!household?.id) {
     alert("Chưa tìm thấy Nhà của bạn.");
@@ -716,7 +720,7 @@ if (authUser && openedHousehold) {
 </div>
       </header>
       {mainTab === "home" && <>
-      {authUser && <FamilyPanel user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={h=>{setOpenedHouseholdTab("family");setOpenedHousehold(h);}} onPhoto={onPickImage}/>}
+      {authUser && <FamilyPanel houseState={houseState} retryHouse={()=>setHouseholdRefreshKey(k=>k+1)} linkStatus={linkStatus} customerId={customerId} customerCode={customerCode} onRename={setHousehold} user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={h=>{setOpenedHouseholdTab("family");setOpenedHousehold(h);}} onPhoto={onPickImage}/>}
       <InspirationCarousel onChoose={(title, description) => {
         setNewJourneyTitle(title);
         setNewJourneyDescription(description);

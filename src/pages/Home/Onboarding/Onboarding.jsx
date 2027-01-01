@@ -7,7 +7,7 @@ const captions = ["Bà nhớ nụ cười này quá! ♡", "Cả nhà mình đô
 const roles = ["Bố", "Mẹ", "Ông nội", "Bà nội", "Ông ngoại", "Bà ngoại", "Người thân"];
 const validCode = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
-export default function Onboarding({ start, invite, user, onFinish, onGoogle, onCancel, onGuest, onAuthStart }) {
+export default function Onboarding({ loginFailed, start, invite, user, onFinish, onGoogle, onCancel, onGuest, onAuthStart }) {
   const [step, setStep] = useState(start);
   const [slide, setSlide] = useState(0);
   const [paused, pause] = useState(false);
@@ -118,15 +118,17 @@ export default function Onboarding({ start, invite, user, onFinish, onGoogle, on
       <div className="ew-logo">♡ EverMoment</div>
       {step==="login" && <>
         <h1>Chào bạn về Nhà</h1>
+        {loginFailed && <p role="alert">Chưa đăng nhập được. Hãy thử lại bằng tài khoản đã liên kết.</p>}
+        <p>Để mở lại Nhà trên thiết bị mới, chọn đúng tài khoản Google đã liên kết trước đây.</p>
         {primary("Tiếp tục với Google",onGoogle)}
-        <form onSubmit={e=>{e.preventDefault();run(async()=>{
+        <details><summary>Đăng nhập bằng email</summary><form onSubmit={e=>{e.preventDefault();run(async()=>{
           const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
           if(error) throw error;
         });}}>
           <label>Email<input autoComplete="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label>
           <label>Mật khẩu<input autoComplete="current-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
           <button className="ew-outline" disabled={busy}>Đăng nhập bằng email</button>
-        </form>
+        </form></details>
       </>}
       {step==="code" && <>
         <h1>Tham gia Nhà</h1><p>Dán mã hoặc đường dẫn người thân đã gửi.</p>
@@ -144,7 +146,7 @@ export default function Onboarding({ start, invite, user, onFinish, onGoogle, on
         <h1>Đặt tên cho Nhà</h1>
         <label>Tên Nhà<input maxLength={60} placeholder="Nhà của Bông" value={name} onChange={e=>setName(e.target.value)}/></label>
         {role!=="Cá nhân" && <label>Tên bé (không bắt buộc)<input maxLength={40} value={child} onChange={e=>setChild(e.target.value)}/></label>}
-        <p>Chỉ bạn có thể mời người thân vào Nhà này.</p>
+        <p>Bạn có thể đổi tên Nhà sau.</p>
         {primary("Tạo Nhà",save,!name.trim())}
       </>}
       {step==="done" && <>
