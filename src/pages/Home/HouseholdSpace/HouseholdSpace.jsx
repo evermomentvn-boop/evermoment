@@ -1,60 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../../supabase";
 import "./HouseholdSpace.css";
-import FamilySpace from "./FamilySpace";
 
-export default function HouseholdSpace({
-  household,
-  onBack,
-  onOpenJourney,
-  initialTab = "home",
-}) {
-    const [householdJourneys, setHouseholdJourneys] = useState([]);
-const [recentHouseMoments, setRecentHouseMoments] = useState([]);
-const [houseMomentsLoading, setHouseMomentsLoading] = useState(false);
-const [houseMomentsError, setHouseMomentsError] = useState("");
-useEffect(() => {
-  let cancelled = false;
-  async function loadRecentMoments() {
-    setHouseMomentsLoading(true);
-    setHouseMomentsError("");
-    // Recent moments belong to the House being viewed, not journeys
-    // merely shared into it by visitors from other Houses.
-    const ownHouseJourneys = householdJourneys.filter(
-      journey => journey.household_id === household?.id
-    );
-    if (!ownHouseJourneys.length) {
-      setRecentHouseMoments([]);
-      setHouseMomentsLoading(false);
-      return;
-    }
-    const results = await Promise.all(ownHouseJourneys.map(async journey => {
-      const { data, error } = await supabase.from("journey_moments")
-        .select("moment_data")
-        .eq("journey_id", journey.journey_id)
-        .eq("customer_id", journey.customer_id);
-      return { journey, data: data || [], error };
-    }));
-    if (cancelled) return;
-    const errors = results.filter(item => item.error);
-    if (errors.length) setHouseMomentsError("Một số khoảnh khắc chưa tải được.");
-    const files = results.flatMap(({ journey, data }) =>
-      data.flatMap(row => {
-        const moment = row.moment_data;
-        if (!moment || !Array.isArray(moment.files)) return [];
-        const stamp = moment.created_at || moment.createdAt || moment.timestamp || moment.date?.iso || journey.created_at;
-        return moment.files.filter(file => file?.url).map(file => ({
-          ...file, journey, stamp,
-        }));
-      })
-    );
-    files.sort((a, b) => new Date(b.stamp || 0) - new Date(a.stamp || 0));
-    setRecentHouseMoments(files);
-    setHouseMomentsLoading(false);
-  }
-  loadRecentMoments();
-  return () => { cancelled = true; };
-}, [householdJourneys, household?.id]);
+export default function HouseholdSpace({household,onOpenJourney}){
+  const [householdJourneys,setHouseholdJourneys]=useState([]);
 const [journeysLoading, setJourneysLoading] = useState(true);
 const [journeysError, setJourneysError] = useState("");
 const [shareOpen, setShareOpen] = useState(false);
@@ -69,57 +18,12 @@ const [ownedCustomerIds, setOwnedCustomerIds] = useState([]);
 const [linkedJourneyIds, setLinkedJourneyIds] = useState([]);
 const [legacyJourneyIds, setLegacyJourneyIds] = useState([]);
 const [unshareBusyId, setUnshareBusyId] = useState(null);
-const [currentUserId, setCurrentUserId] = useState(null);
-const [activeHouseTab, setActiveHouseTab] = useState(initialTab);
-const [familyNew, setFamilyNew] = useState(false);
-function navigateHouseTab(tab) {
-  if (tab === "family" && household?.id && currentUserId) {
-    localStorage.setItem(`evermoment-family-seen:${currentUserId}:${household.id}`, new Date().toISOString());
-    setFamilyNew(false);
-  }
-  setActiveHouseTab(tab);
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-useEffect(() => { setActiveHouseTab(initialTab); }, [household?.id, initialTab]);
-useEffect(() => {
-  if (!household?.id || !currentUserId) return;
-  let active = true;
-  async function checkFamily() {
-    const { data } = await supabase.from("household_family_posts")
-      .select("id,created_at").eq("household_id", household.id)
-      .order("created_at", { ascending: false }).limit(100);
-    const postIds = (data || []).map(post => post.id);
-    let latest = data?.[0]?.created_at;
-    if (postIds.length) {
-      const [{ data: comments }, { data: reactions }] = await Promise.all([
-        supabase.from("household_family_comments").select("created_at,user_id").in("post_id", postIds).order("created_at", { ascending: false }).limit(1),
-        supabase.from("household_family_reactions").select("created_at,user_id").in("post_id", postIds).order("created_at", { ascending: false }).limit(1),
-      ]);
-      for (const item of [...(comments || []), ...(reactions || [])]) {
-        if (item.user_id !== currentUserId && (!latest || new Date(item.created_at) > new Date(latest))) latest = item.created_at;
-      }
-    }
-    if (!active) return;
-    const seen = localStorage.getItem(`evermoment-family-seen:${currentUserId}:${household.id}`);
-    if (activeHouseTab !== "family") setFamilyNew(Boolean(latest && (!seen || new Date(latest) > new Date(seen))));
-  }
-  checkFamily();
-  const timer = window.setInterval(checkFamily, 30000);
-  return () => { active = false; window.clearInterval(timer); };
-}, [household?.id, currentUserId, activeHouseTab]);
-useEffect(() => {
-  if (activeHouseTab === "family" && household?.id && currentUserId) {
-    localStorage.setItem(`evermoment-family-seen:${currentUserId}:${household.id}`, new Date().toISOString());
-    setFamilyNew(false);
-  }
-}, [activeHouseTab, household?.id, currentUserId]);
-
 useEffect(() => {
   let active = true;
   async function loadIdentity() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!active) return;
-    setCurrentUserId(user?.id || null);
+
     if (!user) { setOwnedCustomerIds([]); return; }
     const { data, error } = await supabase.from("customers")
       .select("id").eq("auth_user_id", user.id);
@@ -254,240 +158,15 @@ useEffect(() => {
     setSelectedShareJourneyId(null);
     setShareError("");
   }, [household?.id]);
-  const [members, setMembers] = useState([]);
-  const [loadingMembers, setLoadingMembers] = useState(true);
-  const [membersError, setMembersError] = useState("");
-  const [selectedMember, setSelectedMember] = useState(null);
-  const [showMemberManagement, setShowMemberManagement] = useState(false);
-  const [leavingHouse, setLeavingHouse] = useState(false);
-  const [leaveError, setLeaveError] = useState("");
-  async function leaveCurrentHouse() {
-    if (!household?.id || !currentUserId || household.created_by === currentUserId || leavingHouse) return;
-    if (!window.confirm("Rời Nhà này? Tất cả Hành trình bạn chia sẻ vào Nhà sẽ bị thu hồi, nhưng dữ liệu gốc vẫn được giữ nguyên.")) return;
-    setLeavingHouse(true);
-    setLeaveError("");
-    const { error } = await supabase.rpc("leave_household_and_shares", { p_household_id: household.id });
-    if (error) {
-      setLeaveError("Không thể rời Nhà: " + error.message);
-      setLeavingHouse(false);
-      return;
-    }
-    setLeavingHouse(false);
-    onBack?.(true);
-  }
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadMembers() {
-      if (!household?.id) {
-        setMembers([]);
-        setLoadingMembers(false);
-        return;
-      }
-
-      setLoadingMembers(true);
-      setMembersError("");
-      setMembers([]);
-      setSelectedMember(null);
-
-      const { data, error } = await supabase
-        .from("household_members")
-        .select("user_id, role")
-        .eq("household_id", household.id);
-
-      if (cancelled) return;
-
-      if (error) {
-        console.error("Load household members error:", error);
-        setMembersError("Không thể tải danh sách thành viên.");
-        setMembers([]);
-      } else {
-        setMembers((data || []).filter(member => member.user_id !== household.created_by));
-      }
-
-      setLoadingMembers(false);
-    }
-
-    loadMembers();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [household?.id]);
-
-  if (!household) return null;
-
-  return (
-    <main className="household-space">
-
-      {/* THANH ĐẦU TRANG */}
-      <header className="hs-header">
-        <button
-          className="hs-back"
-          type="button"
-          onClick={() => {
-            if (activeHouseTab !== "home") navigateHouseTab("home");
-            else onBack?.();
-          }}
-        >
-          {activeHouseTab === "home" ? "← Trang chủ" : "← Quay lại Nhà"}
-        </button>
-
-        <span className="hs-brand">EverMoment</span>
-      </header>
-
-      {activeHouseTab === "home" && <>
-      {/* ẢNH BÌA NHÀ */}
-      <section className="hs-cover">
-        <div className="hs-cover-content">
-          <span className="hs-house-icon">🏠</span>
-
-          <h1>{household.name || "Nhà của chúng ta"}</h1>
-
-          <p>Không gian lưu giữ yêu thương</p>
-
-          <span className="hs-member-badge">
-            ♡ {household.created_by === currentUserId ? "Bạn là chủ Nhà" : "Bạn là thành viên"}
-          </span>
-        </div>
-      </section>
-
-      {/* THÀNH VIÊN */}
-      <section className="hs-members">
-        <button
-          type="button"
-          className="hs-section-heading hs-member-heading-button"
-          onClick={() => { setShowMemberManagement(value => !value); setSelectedMember(null); }}
-          aria-expanded={showMemberManagement}
-        >
-          <h2>Thành viên trong Nhà</h2>
-          <span aria-hidden="true">{showMemberManagement ? "⌄" : "›"}</span>
-        </button>
-        {showMemberManagement && (
-          <div className="hs-management-panel">
-            <div className="hs-management-title">
-              <strong>Quản lý thành viên</strong>
-              <small>{household.created_by === currentUserId ? "Chủ Nhà" : "Thành viên"}</small>
-            </div>
-            <div className="hs-management-row">
-              <span className="hs-management-icon">👑</span>
-              <div><strong>Chủ Nhà</strong><small>{household.created_by === currentUserId ? "Bạn" : "Người tạo Nhà"}</small></div>
-            </div>
-            {loadingMembers && <p>Đang tải danh sách...</p>}
-            {membersError && <p role="alert">{membersError}</p>}
-            {!loadingMembers && !membersError && members.length === 0 && <p>Chưa có thành viên khác.</p>}
-            {!loadingMembers && !membersError && members.map(member => (
-              <button type="button" className="hs-management-row hs-management-member"
-                key={member.user_id} onClick={() => setSelectedMember(member)}>
-                <span className="hs-management-icon">👤</span>
-                <div><strong>{member.user_id === currentUserId ? "Bạn" : "Thành viên"}</strong><small>Thành viên Nhà</small></div>
-                <span className="hs-management-chevron">›</span>
-              </button>
-            ))}
-            {household.created_by !== currentUserId && currentUserId && (
-              <div style={{ marginTop: 14 }}>
-                <button type="button" disabled={leavingHouse} onClick={leaveCurrentHouse}
-                  style={{ width: "100%", padding: 12, borderRadius: 10, border: "1px solid #e9b1b1", background: "#fff", color: "#b42318", fontWeight: 700, cursor: "pointer" }}>
-                  {leavingHouse ? "Đang rời Nhà..." : "🚪 Rời khỏi Nhà"}
-                </button>
-                {leaveError && <p role="alert" style={{ color: "#b42318" }}>{leaveError}</p>}
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="hs-member-list">
-
-  {loadingMembers && (
-    <p>Đang tải thành viên...</p>
-  )}
-
-  {membersError && (
-    <p>{membersError}</p>
-  )}
-
-  {!loadingMembers && !membersError && members.length === 0 && (
-    <p>Chưa có thông tin thành viên.</p>
-  )}
-
-  {!loadingMembers && !membersError &&
-    members.map((member) => {
-      const name =
-        member.user_id === currentUserId ? "Bạn" : "Thành viên";
-
-      return (
-        <button
-          key={member.user_id}
-          type="button"
-          className="hs-member-button"
-          onClick={() => setSelectedMember(member)}
-          title={name}
-        >
-          <div className="hs-member-avatar">
-            {name.charAt(0).toUpperCase()}
-          </div>
-
-          <span className="hs-member-name">
-            {name}
-          </span>
-
-          <small>
-            {member.user_id === household.created_by
-              ? "Chủ Nhà"
-              : "Thành viên"}
-          </small>
-        </button>
-      );
-    })
-  }
-
-</div>
-
-{selectedMember && (
-  <div className="hs-member-profile">
-    <button
-      type="button"
-      onClick={() => setSelectedMember(null)}
-      className="hs-profile-close"
-    >
-      ✕
-    </button>
-
-    <h3>
-      {selectedMember.user_id === currentUserId ? "Bạn" : "Thành viên"}
-    </h3>
-
-    <p>
-      Vai trò:{" "}
-      {selectedMember.user_id === household.created_by
-        ? "Chủ Nhà"
-        : "Thành viên"}
-    </p>
-  </div>
-)}
-      </section>
-
-      </>}
-      {(activeHouseTab === "home" || activeHouseTab === "journeys") && <>
-      {activeHouseTab === "journeys" && <h1 className="hs-tab-title">🌿 Hành trình · {household.name || "Nhà"}</h1>}
-      {/* HÀNH TRÌNH */}
-<section className="hs-section" id="hs-household-journeys">
-  <div className="hs-section-heading">
-    <h2>Hành trình chung của Nhà</h2>
-    <span>{householdJourneys.length} hành trình</span>
-  </div>
-
+  return <div className="fm-shared">
   {journeysError && !journeysLoading && (
     <p role="alert" style={{ color: "#c0392b" }}>Không tải được đầy đủ hành trình: {journeysError}</p>
   )}
   {journeysLoading ? (
     <p>Đang tải hành trình...</p>
   ) : householdJourneys.length === 0 ? (
-    <div className="hs-empty-card">
-      <span>🌿</span>
-      <p>Nhà chưa có hành trình nào.</p>
-    </div>
+    <p>Chọn một hành trình của bạn để cả nhà cùng xem lại những ngày đáng nhớ.</p>
   ) : (
     <div style={{ display: "grid", gap: "12px" }}>
       {householdJourneys.map((journey) => (
@@ -565,41 +244,7 @@ useEffect(() => {
       ))}
     </div>
   )}
-</section>
-
-      </>}
-      {(activeHouseTab === "home" || activeHouseTab === "moments") && <>
-      {activeHouseTab === "moments" && <h1 className="hs-tab-title">📸 Khoảnh khắc · {household.name || "Nhà"}</h1>}
-      {/* KHOẢNH KHẮC */}
-      <section className="hs-section" id="hs-household-moments">
-        <div className="hs-section-heading">
-          <h2>Khoảnh khắc gần nhất</h2>
-          <span>›</span>
-        </div>
-
-        {houseMomentsLoading && <p>Đang tải khoảnh khắc...</p>}
-        {houseMomentsError && <p role="alert">{houseMomentsError}</p>}
-        {!houseMomentsLoading && recentHouseMoments.length === 0 && (
-          <div className="hs-empty-card"><span>📸</span><p>Nhà chưa có ảnh hoặc video được chia sẻ.</p></div>
-        )}
-        {recentHouseMoments.length > 0 && (
-          <div className="hs-recent-grid">
-            {recentHouseMoments.slice(0, activeHouseTab === "moments" ? undefined : 3).map((file, index) => (
-              <button type="button" className="hs-recent-item"
-                key={file.path || file.url || index}
-                onClick={() => onOpenJourney?.(file.journey)}
-                aria-label={"Xem khoảnh khắc trong hành trình " + (file.journey.title || "")}>
-                {file.type?.startsWith("video") ? (
-                  <><video src={file.url} poster={file.thumbnail || undefined} muted playsInline preload="metadata" /><span className="hs-video-mark">▶</span></>
-                ) : (
-                  <img src={file.thumbnail || file.url} alt={file.journey.title || "Khoảnh khắc gia đình"} loading="lazy" />
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <button className="hs-share-button" type="button" disabled={!sharingAvailable || journeysLoading} onClick={showShareDialog}>
+        <button className="fm-primary" type="button" disabled={!sharingAvailable || journeysLoading} onClick={showShareDialog}>
           ＋ Chia sẻ hành trình
         </button>
         {!journeysLoading && !sharingAvailable && (
@@ -608,7 +253,7 @@ useEffect(() => {
           </p>
         )}
         {shareOpen && (
-          <div className="hs-empty-card" role="dialog" aria-label="Chia sẻ hành trình">
+          <div className="fm-share-options" role="dialog" aria-label="Chia sẻ hành trình">
             <h3>Chọn hành trình đưa vào Nhà</h3>
             <p>Toàn bộ thành viên Nhà sẽ xem được hành trình được chia sẻ.</p>
             {shareError && <p role="alert" style={{ color: "#c0392b" }}>{shareError}</p>}
@@ -628,7 +273,7 @@ useEffect(() => {
                     background: selected ? "#fff0f4" : "#fff",
                     opacity: alreadyInHouse ? 0.65 : 1,
                   }}>
-                  {selected ? "✓ " : "🌿 "}{journey.title || "Hành trình chưa đặt tên"}
+                  {selected ? "✓ " : ""}{journey.title || "Hành trình chưa đặt tên"}
                   {alreadyInHouse ? " · Đã có trong Nhà" : ""}
                 </button>
               );
@@ -644,26 +289,5 @@ useEffect(() => {
             <button type="button" disabled={shareBusy} onClick={() => setShareOpen(false)}>Đóng</button>
           </div>
         )}
-      </section>
-
-      </>}
-      {activeHouseTab === "family" && <FamilySpace household={household} userId={currentUserId} />}
-      {/* THANH ĐIỀU HƯỚNG */}
-      <nav className="hs-bottom-nav" aria-label="Điều hướng trong Nhà">
-        {[
-          ["home", "🏠", "Nhà"],
-          ["moments", "📸", "Khoảnh khắc"],
-          ["journeys", "🌿", "Hành trình"],
-          ["family", "♡", "Gia đình"],
-        ].map(([tab, icon, label]) => (
-          <button key={tab} type="button" onClick={() => navigateHouseTab(tab)}
-            className={activeHouseTab === tab ? "hs-nav-active" : ""}
-            aria-current={activeHouseTab === tab ? "page" : undefined}>
-            {icon}{tab === "family" && familyNew && <span className="hs-family-new-dot" aria-label="Có bài đăng mới">●</span>}<small>{label}</small>
-          </button>
-        ))}
-      </nav>
-
-    </main>
-  );
+  </div>;
 }

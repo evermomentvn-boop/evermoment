@@ -1,6 +1,7 @@
 import {rememberLink,forgetLink,googleLinked} from "../../../accountLink.mjs";
-import {chooseHome,monthKey,eventsFor} from "./familyLogic.mjs";
+import {chooseHome,eventsFor} from "./familyLogic.mjs";
 import {useFamily} from "./useFamily";
+import Album from "./Album";
 import Moment,{stamp} from "./Moment";
 import {Sheet,Composer} from "./FamilySheet";
 import "./family.css";
@@ -64,9 +65,9 @@ export default function FamilyPanel({tab,setTab,onBadge,compose,closeCompose,onC
     try{const ids=JSON.parse(localStorage.getItem(readKey));return Array.isArray(ids)?ids:[];}catch{return [];}
   });
   const [sheet,show]=useState("");
-  const [month,filter]=useState("");
+
   const [limit,setLimit]=useState(30);
-  const [count,display]=useState(5);
+  const [revision,reset]=useState(0);
   const [focus,spot]=useState(null);
   const homes=[house,...joined.map(j=>j.households)].filter(Boolean);
   const home=chooseHome(homes,selected);
@@ -81,14 +82,12 @@ export default function FamilyPanel({tab,setTab,onBadge,compose,closeCompose,onC
   const people=[...new Set([home?.created_by,...feed.members.filter(m=>m.household_id===home?.id).map(m=>m.user_id)].filter(Boolean))];
   const name=id=>id===user.id?"Bạn":feed.names[id]||"Người thân";
   const rows=feed.posts.filter(p=>p.household_id===home?.id);
-  const months=[...new Set(rows.map(p=>monthKey(p.created_at)))];
-  const visible=rows.filter(p=>focus?p.id===focus:!month||monthKey(p.created_at)===month);
   function close(){
     show("");setMessage("");setDraft(null);setLink("");
     if(compose)closeCompose();
   }
   function choose(id,post=null){
-    close();select(id);filter("");display(5);spot(post);
+    close();select(id);reset(n=>n+1);spot(post);
     if(id!==home?.id)setLimit(30);
     setTab("home");window.scrollTo(0,0);
   }
@@ -138,28 +137,15 @@ export default function FamilyPanel({tab,setTab,onBadge,compose,closeCompose,onC
         <div className="fm-row">
           <button className="fm-title" onClick={()=>show("homes")}><small>{owner?"NHÀ CỦA BẠN":"NHÀ ĐÃ THAM GIA"}</small>
             <strong>{home.name} ⌄</strong></button>
-          <button className="fm-pill" onClick={()=>show("people")}>{loading?"Thành viên":people.length+" người"} ›</button>
+          <button className="fm-pill" onClick={()=>show("people")}>{loading?"Thành viên":people.length===1?"Thành viên":people.length+" người"} ›</button>
         </div>
-        <div className="fm-row">
-          <button className="fm-primary" onClick={()=>show("post")}>＋ Chia sẻ ảnh</button>
-          {owner&&<button className="fm-soft" onClick={invite}>Mời người thân</button>}
-        </div>
-        {loading?<p role="status">Đang tải khoảnh khắc…</p>:!rows.length?
-          <div className="fm-cover"><h2>Hôm nay nhà mình thế nào?</h2><p>Gửi một bức ảnh để người ở xa cũng được cùng vui.</p></div>:<>
-          {focus?<button onClick={()=>choose(home.id)}>‹ Tất cả khoảnh khắc</button>:
-          <div className="fm-months" aria-label="Tháng chia sẻ">
-            {["",...months].map(m=><button key={m} aria-pressed={month===m} onClick={()=>{filter(m);display(5);}}>
-              {m?"Tháng "+Number(m.slice(5))+"/"+m.slice(0,4):"Mới nhất"}</button>)}
-          </div>}
-          {feed.partial&&<button onClick={feed.refresh}>Tải lại bình luận và cảm xúc</button>}
-          {!visible.length&&<p>Không tìm thấy bài trong Nhà này.</p>}
-          {visible.slice(0,count).map(p=><Moment key={String(p.id)+!!focus} post={p} feed={feed} uid={user.id} name={name} focus={!!focus}/>)}
-          {visible.length>count?<button className="fm-soft" onClick={()=>display(count+5)}>Xem thêm</button>:
-            !focus&&feed.more&&<button className="fm-soft" onClick={()=>setLimit(limit+30)}>Tải thêm tháng cũ</button>}
-        </>}
-        <button className="fm-soft" onClick={()=>onOpen(home)}>Hành trình và chuyện của Nhà ›</button>
+        {loading?<p role="status">Đang tải khoảnh khắc…</p>:focus?<div>
+          <button onClick={()=>choose(home.id)}>‹ Về album</button>
+          {rows.some(p=>p.id===focus)?<Moment key={focus} post={rows.find(p=>p.id===focus)} feed={feed} uid={user.id} name={name} focus/>:<p>Bài này không còn trong album.</p>}
+        </div>:<Album key={home.id+":"+revision} home={home} rows={rows} user={user} feed={feed} name={name}
+          owner={owner} invite={invite} add={()=>show("post")} onOpen={onOpen} more={()=>setLimit(n=>n+30)}/>}
       </>}
-      {!linked&&<button className="fm-link" onClick={()=>show("account")}>Liên kết Google để giữ ảnh khi đổi máy ›</button>}
+      {user.is_anonymous&&<button className="fm-link" onClick={()=>show("account")}>Giữ album khi đổi máy · Liên kết Google ›</button>}
     </section>}
     {tab==="notifications"&&<section className="fm fm-main">
       <div className="fm-row"><h2>Thông báo</h2>{!!unseen.length&&<button onClick={()=>seen(events)}>Đã đọc tất cả</button>}</div>

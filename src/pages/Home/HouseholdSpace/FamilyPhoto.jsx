@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "../../../supabase";
 
 // New posts store keys. Decode old public URLs only for this same family path.
@@ -11,26 +11,56 @@ export function familyPhotoPath(value, houseId, authorId) {
   return path;
 }
 
-export default function FamilyPhoto({post,className}) {
-  const path = familyPhotoPath(post.photo_url,post.household_id,post.author_id);
-  const [photo,setPhoto] = useState(null);
-  useEffect(()=>{
-    if (!path) return;
-    let active = true;
-    let url;
-    async function load(){
-      try {
-        const {data,error} = await supabase.storage.from("memories").download(path);
-        if (!active) return;
-        if (error || !data) throw new Error();
-        url = URL.createObjectURL(data);
-        setPhoto({path,url});
-      } catch { if(active) setPhoto({path,url:null}); }
+// Share an authenticated download only between currently mounted views.
+const downloads=new Map();
+function acquire(path){
+  let item=downloads.get(path);
+  if(!item){
+    item={count:0,url:null};
+    downloads.set(path,item);
+    item.promise=supabase.storage.from("memories").download(path).then(({data,error})=>{
+      if(error||!data||!item.count)return null;
+      item.url=URL.createObjectURL(data);
+      return item.url;
+    }).catch(()=>null);
+  }
+  item.count++;
+  return {promise:item.promise,release(){
+    if(--item.count===0){
+      downloads.delete(path);
+      if(item.url)URL.revokeObjectURL(item.url);
     }
-    load();
-    return ()=>{active=false;if(url) URL.revokeObjectURL(url);};
-  },[path]);
-  if (!path || (photo?.path===path && !photo.url)) return <small>Chưa xem được ảnh này.</small>;
-  if (photo?.path!==path) return <small>Đang tải ảnh…</small>;
-  return <img src={photo.url} alt="Khoảnh khắc gia đình" className={className} loading="lazy"/>;
+  }};
+}
+export default function FamilyPhoto({post,className,onReady,lazy=false}){
+  const path=familyPhotoPath(post.photo_url,post.household_id,post.author_id);
+  const [photo,setPhoto]=useState(null);
+  const placeholder=useRef(null);
+  const ready=useRef(onReady);
+  ready.current=onReady;
+  useEffect(()=>{
+    let alive=true,resource,observer;
+    function start(){
+      if(!alive||resource)return;
+      observer?.disconnect();
+      if(!path){ready.current?.();return;}
+      resource=acquire(path);
+      resource.promise.then(url=>{
+        if(!alive)return;
+        setPhoto({path,url});
+        if(!url)ready.current?.();
+      });
+    }
+    if(lazy&&placeholder.current&&typeof IntersectionObserver!=="undefined"){
+      observer=new IntersectionObserver(entries=>{
+        if(entries.some(e=>e.isIntersecting))start();
+      },{rootMargin:"280px"});
+      observer.observe(placeholder.current);
+    }else start();
+    return ()=>{alive=false;observer?.disconnect();resource?.release();};
+  },[path,lazy]);
+  if(!path||(photo?.path===path&&!photo.url))return <small>Chưa xem được ảnh này.</small>;
+  if(photo?.path!==path)return <small ref={placeholder}>Đang tải ảnh…</small>;
+  return <img src={photo.url} alt="Khoảnh khắc gia đình" className={className}
+    onLoad={()=>ready.current?.()} onError={()=>{setPhoto({path,url:null});ready.current?.();}}/>;
 }

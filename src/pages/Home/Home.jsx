@@ -63,7 +63,7 @@ function InspirationCarousel({ onChoose }) {
 }
 
 import { supabase } from "../../supabase";
-import HouseholdSpace from "./HouseholdSpace/HouseholdSpace";
+
 import FamilyPost from "./HouseholdSpace/FamilyPost";
 // Personal-first release: retain family features for future activation.
 const ENABLE_FAMILY_FEATURES = false;
@@ -644,17 +644,6 @@ if (!user) {
   console.log("INVITE CREATED:", data);
   alert(`Mã mời: ${data.invite_code}`);
 }
-if (authUser && openedHousehold) {
-  return (
-    <HouseholdSpace
-      household={openedHousehold}
-      initialTab={openedHouseholdTab}
-      onBack={(refresh) => { setOpenedHouseholdTab("home"); setOpenedHousehold(null); if (refresh) setHouseholdRefreshKey(value => value + 1); }}
-      onOpenJourney={(journey) => onOpenSharedJourney?.(journey, openedHousehold)}
-      onSelectJourney={onSelectJourney}
-    />
-  );
-}
   return (
     <main className="home-page">
       <header className="home-header">
@@ -725,7 +714,7 @@ if (authUser && openedHousehold) {
 )}
 </div>
       </header>
-      {authUser && <FamilyPanel key={authUser.id} initialId={initialOpenedHousehold?.id} tab={mainTab} setTab={setMainTab} onBadge={setUnreadCount} compose={compose} closeCompose={()=>setCompose(false)} onCamera={onOpenCamera} houseState={houseState} retryHouse={()=>setHouseholdRefreshKey(k=>k+1)} linkStatus={linkStatus} customerId={customerId} customerCode={customerCode} onRename={setHousehold} user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={h=>{setOpenedHouseholdTab("home");setOpenedHousehold(h);}} onPhoto={onPickMedia}/>}
+      {authUser && <FamilyPanel key={authUser.id} initialId={initialOpenedHousehold?.id} tab={mainTab} setTab={setMainTab} onBadge={setUnreadCount} compose={compose} closeCompose={()=>setCompose(false)} onCamera={onOpenCamera} houseState={houseState} retryHouse={()=>setHouseholdRefreshKey(k=>k+1)} linkStatus={linkStatus} customerId={customerId} customerCode={customerCode} onRename={setHousehold} user={authUser} house={household} joined={joinedHouseholds} onEntry={onEntry} onOpen={onOpenSharedJourney} onPhoto={onPickMedia}/>}
       {(mainTab==="private" || (!authUser && mainTab==="home")) && <>
       {authUser && <h1 className="fm-private">Kho riêng <small>Chỉ mình bạn xem</small></h1>}
       <InspirationCarousel onChoose={(title, description) => {
@@ -1404,7 +1393,7 @@ title="Bấm để vào không gian Nhà"
 </dialog>
 <nav className={"bottom-nav fm-nav"+(!authUser?" bottom-nav-personal":"")} aria-label="Điều hướng EverMoment">
   {[
-    ["home",authUser?"Nhà":"Trang chủ","M3 10 12 3l9 7v11h-6v-7H9v7H3Z"],
+    ["home",authUser?"Album":"Trang chủ","M3 10 12 3l9 7v11h-6v-7H9v7H3Z"],
     ["journeys","Hành trình","M4 4h16v16H4z M8 4v16m4-11h4m-4 4h3"],
     ["add"],
     ...(authUser?[["private","Kho riêng","M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"]]:[]),

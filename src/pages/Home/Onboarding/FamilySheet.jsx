@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "../../../supabase";
-import {makeRows} from "./familyLogic.mjs";
+import {dayKey,makeRows} from "./familyLogic.mjs";
 
 export function Sheet({title,close,busy,children,wide=false}){
   const ref=useRef(null);
@@ -32,6 +32,7 @@ function Preview({file,remove,disabled}){
 }
 
 export function Composer({home,user,close,done}){
+  const [date,setDate]=useState("");
   const [files,choose]=useState([]);
   const [body,write]=useState("");
   const [busy,setBusy]=useState(false);
@@ -44,6 +45,7 @@ export function Composer({home,user,close,done}){
       return report("Chọn tối đa 6 ảnh JPG, PNG, GIF hoặc WebP, mỗi ảnh tối đa 10 MB.");
     }
     report("");
+    if(!files.length&&next.length)setDate(dayKey(Math.min(Date.now(),next[0].lastModified||Date.now())));
     choose(next);
   }
   async function post(){
@@ -61,7 +63,7 @@ export function Composer({home,user,close,done}){
         keys.push(key);
       }
       inserting=true;
-      const {error,status}=await supabase.from("household_family_posts").insert(makeRows(home.id,user.id,keys,body));
+      const {error,status}=await supabase.from("household_family_posts").insert(makeRows(home.id,user.id,keys,body).map(row=>({...row,event_date:keys.length&&date?date:null})));
       if(error){inserting=!status || status>=500;throw error;}
       done(home.id);
     }catch{
@@ -74,9 +76,10 @@ export function Composer({home,user,close,done}){
     <input hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" ref={picker} onChange={select}/>
     <div className="fm-previews">{files.map((f,i)=><Preview key={i} file={f} disabled={busy} remove={()=>choose(files.filter((_,j)=>i!==j))}/>)}</div>
     {files.length<6&&<button className="fm-soft" disabled={busy} onClick={()=>picker.current.click()}>＋ Chọn ảnh</button>}
+    {!!files.length&&<label>Ngày chụp<input type="date" disabled={busy} max={dayKey(Date.now())} value={date} onChange={e=>setDate(e.target.value)}/><small>Gợi ý theo ngày của tệp đầu tiên. Bạn có thể sửa ngày cho cả nhóm ảnh.</small></label>}
     <textarea aria-label="Lời nhắn" maxLength={500} rows={3} disabled={busy} value={body} onChange={e=>write(e.target.value)} placeholder="Hôm nay có chuyện gì vui, kể cả nhà nghe…"/>
     {files.length>1&&<small>Mỗi ảnh là một bài riêng với cùng lời nhắn.</small>}
     {error&&<p role="alert">{error}</p>}
-    <button className="fm-primary" disabled={busy||(!files.length&&!body.trim())} onClick={post}>{busy?"Đang gửi…":"Chia sẻ với "+home.name}</button>
+    <button className="fm-primary" disabled={busy||(!files.length&&!body.trim())||!!files.length&&(!date||date>dayKey(Date.now()))} onClick={post}>{busy?"Đang gửi…":"Chia sẻ với "+home.name}</button>
   </Sheet>;
 }

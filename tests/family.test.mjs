@@ -25,3 +25,18 @@ test("month groups distinguish years using local dates",()=>{
   assert.equal(monthKey(new Date(2026,11,31)), "2026-12");
   assert.equal(monthKey(new Date(2027,0,1)), "2027-01");
 });
+
+import {albumGroups,ageOn,captureDay} from "../src/pages/Home/Onboarding/familyLogic.mjs";
+test("actual photo dates override posting order, excluding text posts",()=>{
+  const old={id:1,photo_url:"a",event_date:"2025-04-05",created_at:"2027-01-01"};
+  const recent={id:2,photo_url:"b",created_at:"2026-08-12T10:00:00"};
+  assert.deepEqual(albumGroups([old,recent,{id:3,body:"hi"}]),[["2026-08",[recent]],["2025-04",[old]]]);
+  assert.equal(captureDay(recent),"2026-08-12");
+});
+test("age respects birth, month ends, leap days and anniversaries",()=>{
+  assert.equal(ageOn("2024-02-29","2025-02-28"),"1 tuổi");
+  assert.equal(ageOn("2025-05-06","2026-06-06"),"1 tuổi 1 tháng");
+  assert.equal(ageOn("2024-06-15","2024-07-14"),"sơ sinh");
+  assert.equal(ageOn("2024-01-31","2024-02-29"),"1 tháng");
+  assert.equal(ageOn("2024-01-31","2023-02-28"),"");
+});

@@ -30,3 +30,28 @@ export function makeRows(house,uid,paths,body){
     body:body.trim()||"📷 Khoảnh khắc gia đình",photo_url:path
   }));
 }
+
+export function dayKey(value){
+  const d=new Date(value);
+  return monthKey(d)+"-"+String(d.getDate()).padStart(2,"0");
+}
+export function captureDay(post){
+  return post.event_date?.slice(0,10)||dayKey(post.created_at);
+}
+export function ageOn(birth,day){
+  if(!birth||birth>day)return "";
+  const [y,m,d]=birth.split("-").map(Number);
+  const [yy,mm,dd]=day.split("-").map(Number);
+  const months=(yy-y)*12+mm-m-Number(dd<Math.min(d,new Date(yy,mm,0).getDate()));
+  if(months===0)return "sơ sinh";
+  return [months>=12?Math.floor(months/12)+" tuổi":"",months%12?months%12+" tháng":""].filter(Boolean).join(" ");
+}
+export function albumGroups(rows){
+  const groups=new Map();
+  for(const row of rows.filter(p=>p.photo_url).sort((a,b)=>captureDay(b).localeCompare(captureDay(a)))){
+    const month=captureDay(row).slice(0,7);
+    if(!groups.has(month))groups.set(month,[]);
+    groups.get(month).push(row);
+  }
+  return [...groups];
+}

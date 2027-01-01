@@ -5,7 +5,7 @@ import {Sheet} from "./FamilySheet";
 
 export const stamp=time=>new Date(time).toLocaleString("vi-VN",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
 
-export default function Moment({post,uid,name,feed,focus}){
+export default function Moment({post,uid,name,feed,focus,inline}){
   const [zoom,setZoom]=useState(false);
   const [open,expand]=useState(focus);
   const [draft,write]=useState("");
@@ -33,7 +33,7 @@ export default function Moment({post,uid,name,feed,focus}){
   const author=name(post.author_id);
   return <article className="fm-post">
     <div className="fm-by"><span>{author.slice(0,1)}</span><div><strong>{author}</strong><small>{stamp(post.created_at)}</small></div></div>
-    {post.photo_url&&<button className="fm-photo" onClick={()=>setZoom(true)} aria-label="Phóng to ảnh"><FamilyPhoto post={post}/></button>}
+    {!inline&&post.photo_url&&<button className="fm-photo" onClick={()=>setZoom(true)} aria-label="Phóng to ảnh"><FamilyPhoto post={post}/></button>}
     {post.body!=="📷 Khoảnh khắc gia đình"&&<p>{post.body}</p>}
     <div className="fm-actions">
       <button aria-pressed={!!mine} disabled={busy} onClick={()=>interact(false)}><b>{mine?"♥":"♡"}</b> {hearts.length||"Yêu thích"}</button>
