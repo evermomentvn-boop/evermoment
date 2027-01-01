@@ -107,7 +107,7 @@ create or replace view em_admin.users_unlinked with (security_invoker=true)
 as select * from em_admin.account_summary where not co_google;
 revoke all on em_admin.account_summary, em_admin.users_google, em_admin.users_unlinked
 from public, anon, authenticated;
-do $
+do $$
 begin
   if exists (
     select 1 from (values ('anon'),('authenticated')) as client(role_name)
@@ -116,7 +116,7 @@ begin
   if (select count(*) from em_admin.users_google) +
      (select count(*) from em_admin.users_unlinked) <> (select count(*) from auth.users)
   then raise exception 'Account counts do not match'; end if;
-end $;
+end; $$;
 commit;
 
 -- Chạy lại riêng phần SELECT để đối chiếu sau khi liên kết Google.
